@@ -128,3 +128,17 @@ test('the command with missing arguments prints its usage', () => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /--body <file> --zip <file> --out <dir>/);
 });
+
+test('the command unpacks a 2.0 theme with its subfolders and records the format', async () => {
+  const { slickFiles } = await import('./_zip.mjs');
+  const SLICK = slickFiles();
+  const { r, out } = run(body(), zip(SLICK));
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(fs.readdirSync(out).sort(), ['slick', 'submission.json']);
+  assert.deepEqual([...fs.readFileSync(path.join(out, 'slick', 'screens', 'scan.json'))], [...SLICK.find((f) => f.name === 'screens/scan.json').data]);
+  for (const f of SLICK) assert.ok(fs.existsSync(path.join(out, 'slick', f.name)), f.name);
+  const sub = JSON.parse(fs.readFileSync(path.join(out, 'submission.json'), 'utf8'));
+  assert.equal(sub.format, 2);
+  assert.equal(sub.folder, 'slick');
+  assert.equal(sub.name, 'SLICK');
+});

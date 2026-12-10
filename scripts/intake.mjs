@@ -4,7 +4,8 @@
 //   node scripts/intake.mjs --body <file> --zip <file> --out <dir>
 //   node scripts/intake.mjs --body <file> --url        print the attached zip's address (or the refusal, exit 1)
 //
-// On success writes <dir>/<folder>/<pack files> and <dir>/submission.json, exit 0.
+// On success writes <dir>/<folder>/<theme files> and <dir>/submission.json, exit 0. A 2.0 theme keeps its subfolders
+// (<folder>/screens/scan.json) and submission.json carries "format": 2; a v1 submission.json is as it always was.
 // On a refusal prints ONE plain line on stdout (it becomes the comment on the submission), writes nothing, exit 1.
 // Exit 2 is a usage error. Everything read here was written by a stranger: it is data, never run.
 import fs from 'node:fs';
@@ -64,11 +65,16 @@ function main(argv) {
   const name = themeName(z.files.find((f) => f.name === 'theme.json').data);
   if (!name) return refuse('The theme.json in the zip has no readable name, so the device would skip this theme. Save the theme from the designer again.');
 
-  // z.folder passed FOLDER_RE and every name is one of the four pack files, so these joins cannot leave `out`.
+  // z.folder passed FOLDER_RE (v1) or is folderName's [a-z0-9-] (2.0), and every name is one of the four pack files
+  // (v1) or matched V2_PATH_RE, one known subfolder deep at most (2.0), so these joins cannot leave `out`.
   const dir = path.join(out, z.folder);
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of z.files) fs.writeFileSync(path.join(dir, f.name), f.data, { flag: 'wx' });
-  fs.writeFileSync(path.join(out, 'submission.json'), JSON.stringify({ folder: z.folder, name, author: sub.author, basedOn: sub.basedOn }) + '\n');
+  for (const f of z.files) {
+    if (z.format === 2) fs.mkdirSync(path.dirname(path.join(dir, f.name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f.name), f.data, { flag: 'wx' });
+  }
+  const record = { folder: z.folder, name, author: sub.author, basedOn: sub.basedOn };
+  fs.writeFileSync(path.join(out, 'submission.json'), JSON.stringify(z.format === 2 ? { ...record, format: 2 } : record) + '\n');
   return 0;
 }
 
