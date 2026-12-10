@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PACK_FILES, FOLDER_RE, themeName, V2_PATH_RE, V2_LIMITS } from './zipread.mjs';
+import { PACK_FILES, FOLDER_RE, themeName, V2_PATH_RE, V2_LIMITS, folderName } from './zipread.mjs';
 import { buildIndex, findClash } from './build-index.mjs';
 
 const SITE = 'https://em3ritus.github.io/umbravox-community-themes/';
@@ -105,8 +105,6 @@ export function stageSubmission(inDir, root, { issue, login, date }) {
     files = readPackV2(src);
     check = readCheck(prev, sub.palette);
     if (!files || !check) return no(UNEXPECTED);
-    const have = new Set(files.map((f) => f.n));
-    if (!check.screens.every((i) => have.has('screens/' + i + '.json'))) return no(UNEXPECTED);
     if (!only(prev, [...check.screens.map((i) => i + '.png'), 'check.json'])) return no(UNEXPECTED);
   } else {
     if (!only(src, PACK_FILES) || !only(prev, PREVIEWS)) return no(UNEXPECTED);
@@ -120,6 +118,16 @@ export function stageSubmission(inDir, root, { issue, login, date }) {
   const tj = files.find((f) => f.n === 'theme.json');
   if (!tj) return no(UNEXPECTED);
   // The name is read from theme.json here, again: the gallery lists that name, and submission.json is only a claim.
+  let manifest;
+  try { manifest = JSON.parse(tj.data.toString('utf8')); } catch (e) { return no(UNEXPECTED); }
+  if (!manifest || typeof manifest !== 'object' || (manifest.format === 2) !== v2) return no(UNEXPECTED);
+  if (v2) {
+    // The pictures, the screens files and the manifest must be the same list, in the manifest's order.
+    const listed = Array.isArray(manifest.screens) ? manifest.screens : null;
+    const onDisk = files.filter((f) => f.n.startsWith('screens/')).map((f) => f.n.slice(8, -5)).sort();
+    if (!listed || JSON.stringify(listed) !== JSON.stringify(check.screens) || JSON.stringify([...listed].sort()) !== JSON.stringify(onDisk)) return no(UNEXPECTED);
+    if (sub.folder !== folderName(manifest.name)) return no(UNEXPECTED);
+  }
   const name = themeName(tj.data);
   if (!name) return no('The theme.json has no readable name, so the device would skip this theme.');
   const shots = [];

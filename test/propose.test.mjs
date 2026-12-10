@@ -210,7 +210,6 @@ test('a 2.0 artifact with anything unexpected is refused, and nothing is written
   const sl = slickFiles();
   const cases = {
     'an extra preview': { extraPreviews: { 'extra.png': PNG } },
-    'a preview that is not listed': { shots: IDS.slice(0, 11) },
     'a missing preview': { shots: IDS.slice(0, 11) },
     'a preview that is not a PNG': { extraPreviews: { 'scan.png': 'GIF89a' } },
     'a path outside the rule': { files: [...sl, { name: 'screens/Bad.json', data: 'x' }] },
@@ -219,8 +218,13 @@ test('a 2.0 artifact with anything unexpected is refused, and nothing is written
     'a theme.json over its cap': { files: sl.map((f) => (f.name === 'theme.json' ? { name: f.name, data: Buffer.concat([Buffer.from(f.data), Buffer.alloc(8200, 32)]) } : f)) },
     'no check.json': { check: null },
     'check.json that is not JSON': { check: '{nope' },
-    'a screen id that is not allowed': { ids: [...IDS.slice(0, 11), '../x'], shots: [...IDS.slice(0, 11)] },
-    'a duplicate screen id': { ids: [...IDS.slice(0, 11), 'scan'], shots: IDS.slice(0, 11) },
+    'a screen id that is not allowed': { ids: [...IDS.slice(0, 11), 'Bad'], shots: [...IDS.slice(0, 11), 'Bad'] },
+    'a duplicate screen id': { ids: [...IDS.slice(0, 11), 'scan'], shots: IDS },
+    'check.json screens that are not the theme.json screens': { ids: ['scan'], check: { palette: 3, screens: ['scan'], meters: Object.fromEntries([0, 1, 2, 3].map((k) => [String(k), ['green']])) } },
+    'check.json screens in another order': { ids: [...IDS].reverse() },
+    'a screens file the manifest does not list': { files: [...sl, { name: 'screens/extra.json', data: sl.find((f) => f.name === 'screens/scan.json').data }] },
+    'a folder that is not the name folded': { sub: { folder: 'Other_Dir', name: 'SLICK', author: '', basedOn: '', format: 2, palette: 3 } },
+    'a 2.0 submission whose theme.json says format 1': { files: sl.map((f) => (f.name === 'theme.json' ? { name: f.name, data: Buffer.from(Buffer.from(f.data).toString().replace('"format": 2', '"format": 1')) } : f)) },
     'meters of the wrong length': { check: { palette: 3, screens: IDS, meters: { ...meters(), 2: ['green'] } } },
     'an unknown meter status': { check: { palette: 3, screens: IDS, meters: meters('purple') } },
     'a palette that is not 0 to 3': { sub: { folder: 'slick', name: 'SLICK', author: '', basedOn: '', format: 2, palette: 4 } },
@@ -260,4 +264,10 @@ test('names and ids in a 2.0 pull request text are escaped like v1', () => {
   const b = prBody({ ok: true, format: 2, folder: 'x', name: 'A`B @evil', files: ['theme.json'], palette: 0, screens: ['scan', 'a@b'], meters: { 0: ['green', 'green'], 1: ['x', 'y'], 2: ['green', 'green'], 3: ['green', 'green'] } }, prCtx);
   assert.equal(/@evil/.test(b), false); assert.equal(/a@b/.test(b), false);
   assert.equal(/\bx\b.*\by\b/.test(b.split('\n').filter((l) => l.startsWith('|')).join('')), false);
+});
+
+test('a 1.0 submission whose theme.json says format 2 is refused', () => {
+  const root = tmp('uvt-root-');
+  const r = stageSubmission(artifact({ files: { 'theme.json': '{"format":2,"name":"EMBER"}' } }), root, ctx);
+  assert.equal(r.ok, false); assert.deepEqual(fs.readdirSync(root), []);
 });
