@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+// Runs the pinned firmware's 2.0 theme checker (tools/v2-preview.mjs) on a theme folder, under a time limit.
+//
+//   node scripts/check-v2.mjs --fw <dir> --dir <dir> --palette N --out <dir>
+//        exit 0 when the theme passes; exit 1 with one line on stdout when it does not; exit 2 on bad usage
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const NO_TOOL = '2.0 themes are accepted from the UMBRAVOX 2.0 release on.';
+const TOO_SLOW = 'The check took too long; the theme is too heavy to check.';
+const COULD_NOT = 'The checks could not finish. A maintainer will look at it.';
+
+export function runCheck({ fw, dir, palette, out, timeoutMs = 300000 }) {
+  const tool = path.join(fw, 'tools', 'v2-preview.mjs');
+  if (!fs.existsSync(tool)) return { ok: false, line: NO_TOOL };
+  const r = spawnSync(process.execPath,
+    ['--max-old-space-size=1024', tool, dir, '--palette', String(palette), '--out', out],
+    { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+  if (r.error && r.error.code === 'ETIMEDOUT') return { ok: false, line: TOO_SLOW };
+  if (r.error || r.signal) return { ok: false, line: COULD_NOT };
+  if (r.status === 0) return { ok: true };
+  if (r.status === 1) return { ok: false, line: (r.stdout || '').split('\n')[0].trim() || COULD_NOT };
+  return { ok: false, line: COULD_NOT };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const a = process.argv.slice(2);
+  const get = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
+  const fw = get('--fw'), dir = get('--dir'), out = get('--out'), pal = get('--palette');
+  if (!fw || !dir || !out) {
+    console.error('usage: check-v2.mjs --fw <dir> --dir <dir> --palette N --out <dir>');
+    process.exit(2);
+  }
+  const res = runCheck({ fw, dir, palette: pal === undefined ? 0 : pal, out });
+  if (res.ok) process.exit(0);
+  console.log(res.line);
+  process.exit(1);
+}
