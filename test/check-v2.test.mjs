@@ -19,10 +19,18 @@ function fakeFw(script) {
   }
   return fw;
 }
+// A tool that passes the way the real one does: it writes check.json into the out folder (argv[6]).
+const WRITES = 'import fs from "node:fs"; fs.mkdirSync(process.argv[6], { recursive: true }); fs.writeFileSync(process.argv[6] + "/check.json", "{}");';
 const run = (fw, extra = {}) => runCheck({ fw, dir: '/nonexistent-in', palette: 0, out: '/nonexistent-out', ...extra });
 
-test('ok when the tool exits 0', () => {
-  assert.deepEqual(run(fakeFw('process.exit(0);')), { ok: true });
+test('ok when the tool exits 0 and wrote its result', () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v2out-'));
+  assert.deepEqual(run(fakeFw(WRITES), { out }), { ok: true });
+});
+
+test('a tool that exits 0 and writes nothing did not finish', () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v2out-'));
+  assert.deepEqual(run(fakeFw('process.exit(0);'), { out }), { ok: false, line: FAIL });
 });
 
 test('exit 1 returns the first stdout line, trimmed', () => {
@@ -51,8 +59,9 @@ test('old pin: no tool file', () => {
 });
 
 test('the tool gets the palette, dir and out as arguments', () => {
-  const fw = fakeFw('const a = process.argv.slice(2); process.exit(a[0]==="/in x" && a[1]==="--palette" && a[2]==="3" && a[3]==="--out" && a[4]==="/o" ? 0 : 1);');
-  assert.deepEqual(run(fw, { dir: '/in x', palette: 3, out: '/o' }), { ok: true });
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'v2out-')), 'o');
+  const fw = fakeFw('const a = process.argv.slice(2); if (!(a[0]==="/in x" && a[1]==="--palette" && a[2]==="3" && a[3]==="--out" && a[4]===' + JSON.stringify(out) + ')) process.exit(1);' + WRITES);
+  assert.deepEqual(run(fw, { dir: '/in x', palette: 3, out }), { ok: true });
 });
 
 test('the command line prints the line and exits 1 on a refusal', () => {
@@ -60,8 +69,21 @@ test('the command line prints the line and exits 1 on a refusal', () => {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'check-v2.mjs'), '--fw', fw, '--dir', 'd', '--palette', '2', '--out', 'o'], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.equal(r.stdout.trim(), 'nope');
-  const ok = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'check-v2.mjs'), '--fw', fakeFw('process.exit(0);'), '--dir', 'd', '--palette', '2', '--out', 'o'], { encoding: 'utf8' });
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v2out-'));
+  const ok = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'check-v2.mjs'), '--fw', fakeFw(WRITES), '--dir', 'd', '--palette', '2', '--out', out], { encoding: 'utf8' });
   assert.equal(ok.status, 0);
+});
+
+test('the command line runs when started through a symlink', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'v2link-'));
+  const link = path.join(dir, 'check-link.mjs');
+  fs.symlinkSync(path.join(ROOT, 'scripts', 'check-v2.mjs'), link);
+  const out = path.join(dir, 'out');
+  const r = spawnSync(process.execPath, [link, '--fw', fakeFw(WRITES), '--dir', 'd', '--palette', '0', '--out', out], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(fs.existsSync(path.join(out, 'check.json')));
+  const nope = spawnSync(process.execPath, [link], { encoding: 'utf8' });
+  assert.equal(nope.status, 2, 'it ran: usage error');
 });
 
 test('exit 1 line: first non-empty, control characters stripped', () => {

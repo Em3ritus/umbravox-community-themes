@@ -30,12 +30,18 @@ export function runCheck({ fw, dir, palette, out, timeoutMs = 300000 }) {
     { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
   if (r.error && r.error.code === 'ETIMEDOUT') return { ok: false, line: TOO_SLOW };
   if (r.error || r.signal) return { ok: false, line: COULD_NOT };
-  if (r.status === 0) return { ok: true };
+  // A pass counts only when the checker wrote its result: a tool that exits 0 and wrote nothing did not check.
+  if (r.status === 0) return fs.existsSync(path.join(out, 'check.json')) ? { ok: true } : { ok: false, line: COULD_NOT };
   if (r.status === 1) return { ok: false, line: refusalLine(r.stdout) || COULD_NOT };
   return { ok: false, line: COULD_NOT };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Is this file the one node was started on? Compared by real path, so a symlinked start still counts.
+function isMain() {
+  try { return !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); } catch (e) { return false; }
+}
+
+if (isMain()) {
   const a = process.argv.slice(2);
   let bad = false;
   const get = (k) => {
