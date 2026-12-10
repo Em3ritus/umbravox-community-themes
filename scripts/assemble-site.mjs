@@ -19,11 +19,14 @@ function pathsOf(t) {
   const bad = (what) => new Error('themes/' + String(t.folder) + ': ' + what + ' is not allowed');
   if (typeof t.folder !== 'string' || !FOLDER_RE.test(t.folder)) throw bad('the folder name');
   if (t.format !== 1 && t.format !== 2) throw new Error('themes/' + t.folder + ': unknown format ' + JSON.stringify(t.format));
-  const files = Array.isArray(t.files) ? t.files : [];
+  if (!Array.isArray(t.files)) throw new Error('themes/' + t.folder + ': the list of files is missing');
+  const files = t.files;
   const fileOk = t.format === 2 ? (n) => typeof n === 'string' && V2_PATH_RE.test(n) : (n) => PACK_FILES.includes(n);
   for (const n of files) if (!fileOk(n)) throw bad('the file ' + JSON.stringify(n));
   if (t.format === 1) return { files, previews: V1_PREVIEWS };
-  const screens = Array.isArray(t.screens) ? t.screens : [];
+  if (!files.includes('theme.json')) throw new Error('themes/' + t.folder + ': the list of files has no theme.json');
+  if (!Array.isArray(t.screens)) throw new Error('themes/' + t.folder + ': the list of screens is missing');
+  const screens = t.screens;
   if (screens.length < 1) throw new Error('themes/' + t.folder + ' lists no screens');
   for (const i of screens) if (typeof i !== 'string' || !SCREEN_ID_RE.test(i)) throw bad('the screen id ' + JSON.stringify(i));
   return { files, previews: screens.map((i) => i + '.png') };

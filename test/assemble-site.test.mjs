@@ -102,3 +102,20 @@ test('assemble refuses a bad path', () => {
     assert.equal(fs.existsSync(out), false, why + ': nothing written');
   }
 });
+
+test('assemble refuses an index entry without its file lists', () => {
+  const root = repo2();
+  const ok = (over) => ({ version: 1, themes: [{ folder: 'slick', name: 'SLICK', format: 2, palette: 0, screens: ['scan'], files: ['theme.json'], ...over }] });
+  for (const [why, index] of Object.entries({
+    'files missing': ok({ files: undefined }),
+    'files not a list': ok({ files: 'theme.json' }),
+    'screens missing': ok({ screens: undefined }),
+    'screens not a list': ok({ screens: 'scan' }),
+    'a 2.0 entry without theme.json': ok({ files: ['screens/scan.json'] }),
+    'a 1.0 entry with files not a list': { version: 1, themes: [{ folder: 'ember', name: 'EMBER', format: 1, files: {} }] },
+  })) {
+    const out = path.join(root, '_site_' + why.replace(/\W/g, ''));
+    assert.throws(() => assembleSite(root, out, index), /files|screens|theme\.json/, why);
+    assert.equal(fs.existsSync(out), false, why + ': nothing written');
+  }
+});
