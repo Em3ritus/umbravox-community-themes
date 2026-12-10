@@ -38,9 +38,13 @@ function crc32(data) {
 
 // The theme's own name: the "name" inside theme.json. The gallery lists a theme under this name, so every check on
 // names uses it, never the name typed into the form. -> the name, or null when there is none to read.
+// The parsed theme.json (UTF-8, a leading byte order mark dropped), or null when it is not JSON.
+export function themeJson(bytes) {
+  try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); } catch (e) { return null; }
+}
 export function themeName(bytes) {
   try {
-    const t = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    const t = themeJson(bytes);
     const n = t && typeof t === 'object' && !Array.isArray(t) && typeof t.name === 'string' ? t.name.trim() : '';
     return n && n.length <= 60 && !/[\u0000-\u001f\u007f]/.test(n) ? n : null;
   } catch (e) { return null; }

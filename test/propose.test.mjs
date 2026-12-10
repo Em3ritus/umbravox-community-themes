@@ -271,3 +271,9 @@ test('a 1.0 submission whose theme.json says format 2 is refused', () => {
   const r = stageSubmission(artifact({ files: { 'theme.json': '{"format":2,"name":"EMBER"}' } }), root, ctx);
   assert.equal(r.ok, false); assert.deepEqual(fs.readdirSync(root), []);
 });
+
+test('a 1.0 theme.json that starts with a byte order mark is staged as before', () => {
+  const root = tmp('uvt-root-');
+  const r = stageSubmission(artifact({ files: { 'theme.json': Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from('{"format":1,"name":"EMBER"}')]) } }), root, ctx);
+  assert.equal(r.ok, true, r.error);
+});

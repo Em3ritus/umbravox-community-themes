@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PACK_FILES, FOLDER_RE, themeName, V2_PATH_RE, V2_LIMITS, folderName } from './zipread.mjs';
+import { PACK_FILES, FOLDER_RE, themeName, themeJson, V2_PATH_RE, V2_LIMITS, folderName } from './zipread.mjs';
 import { buildIndex, findClash } from './build-index.mjs';
 
 const SITE = 'https://em3ritus.github.io/umbravox-community-themes/';
@@ -118,8 +118,7 @@ export function stageSubmission(inDir, root, { issue, login, date }) {
   const tj = files.find((f) => f.n === 'theme.json');
   if (!tj) return no(UNEXPECTED);
   // The name is read from theme.json here, again: the gallery lists that name, and submission.json is only a claim.
-  let manifest;
-  try { manifest = JSON.parse(tj.data.toString('utf8')); } catch (e) { return no(UNEXPECTED); }
+  const manifest = themeJson(tj.data);
   if (!manifest || typeof manifest !== 'object' || (manifest.format === 2) !== v2) return no(UNEXPECTED);
   if (v2) {
     // The pictures, the screens files and the manifest must be the same list, in the manifest's order.
