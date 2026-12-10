@@ -53,3 +53,52 @@ test('the command line', () => {
   assert.equal(r.status, 0, r.stderr);
   assert.equal(spawnSync('node', ['scripts/assemble-site.mjs'], { cwd: ROOT, encoding: 'utf8' }).status, 2);
 });
+
+// A 2.0 theme next to the 1.0 one: nested files, one picture per screen.
+function repo2() {
+  const root = repo();
+  const t = path.join(root, 'themes/slick');
+  for (const d of ['screens', 'sets', 'art']) fs.mkdirSync(path.join(t, d), { recursive: true });
+  fs.writeFileSync(path.join(t, 'theme.json'), JSON.stringify({ format: 2, name: 'SLICK', screens: ['scan', 'menu'] }));
+  fs.writeFileSync(path.join(t, 'screens/scan.json'), '{}'); fs.writeFileSync(path.join(t, 'screens/menu.json'), '{}');
+  fs.writeFileSync(path.join(t, 'sets/bars.json'), '{}'); fs.writeFileSync(path.join(t, 'art/logo.art'), 'a');
+  fs.writeFileSync(path.join(t, 'meta.json'), JSON.stringify({ login: 'b', issue: 2, added: '2026-12-01', author: '', basedOn: '', palette: 3 }));
+  fs.mkdirSync(path.join(root, 'previews/slick'), { recursive: true });
+  for (const n of ['scan.png', 'menu.png']) fs.writeFileSync(path.join(root, 'previews/slick', n), 'png');
+  fs.writeFileSync(path.join(root, 'previews/slick/cyd.png'), 'stray');
+  return root;
+}
+
+test('a 2.0 theme carries its nested files and one picture per screen', () => {
+  const root = repo2(), out = path.join(root, '_site');
+  const index = assembleSite(root, out);
+  assert.equal(index.themes.length, 2);
+  assert.deepEqual(list(out).filter((p) => p.includes('slick')), ['previews/slick/menu.png', 'previews/slick/scan.png',
+    'themes/slick/art/logo.art', 'themes/slick/screens/menu.json', 'themes/slick/screens/scan.json', 'themes/slick/sets/bars.json', 'themes/slick/theme.json']);
+  const t = JSON.parse(fs.readFileSync(path.join(out, 'index.json'), 'utf8')).themes.find((e) => e.folder === 'slick');
+  assert.equal(t.format, 2); assert.equal(t.palette, 3); assert.deepEqual(t.screens, ['scan', 'menu']);
+});
+
+test('a 2.0 theme missing a screen picture stops the build', () => {
+  const root = repo2();
+  fs.rmSync(path.join(root, 'previews/slick/menu.png'));
+  assert.throws(() => assembleSite(root, path.join(root, '_site')), /slick.*menu\.png/);
+});
+
+test('assemble refuses a bad path', () => {
+  const root = repo2();
+  const ok = (over) => ({ version: 1, themes: [{ folder: 'slick', name: 'SLICK', format: 2, palette: 0, screens: ['scan'], files: ['theme.json'], ...over }] });
+  for (const [why, index] of Object.entries({
+    'a v2 file going up': ok({ files: ['theme.json', '../x'] }),
+    'a v2 file outside the 2.0 names': ok({ files: ['theme.json', 'screens/../../x.json'] }),
+    'a v1 file name in a v1 theme': { version: 1, themes: [{ folder: 'ember', name: 'EMBER', format: 1, files: ['theme.json', '../x'] }] },
+    'a 2.0 file name in a 1.0 theme': { version: 1, themes: [{ folder: 'ember', name: 'EMBER', format: 1, files: ['screens/scan.json'] }] },
+    'a bad screen id': ok({ screens: ['../x'] }),
+    'a bad folder': ok({ folder: '../x' }),
+    'an unknown format': ok({ format: 3 }),
+  })) {
+    const out = path.join(root, '_site_' + why.replace(/\W/g, ''));
+    assert.throws(() => assembleSite(root, out, index), /not allowed|unknown format/, why);
+    assert.equal(fs.existsSync(out), false, why + ': nothing written');
+  }
+});
