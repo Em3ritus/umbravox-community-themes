@@ -5,7 +5,7 @@
 //   node scripts/intake.mjs --body <file> --url        print the attached zip's address (or the refusal, exit 1)
 //
 // On success writes <dir>/<folder>/<theme files> and <dir>/submission.json, exit 0. A 2.0 theme keeps its subfolders
-// (<folder>/screens/scan.json) and submission.json carries "format": 2; a v1 submission.json is as it always was.
+// (<folder>/screens/scan.json) and submission.json carries "format": 2 and "palette": 0-3; a v1 submission.json is as it always was.
 // On a refusal prints ONE plain line on stdout (it becomes the comment on the submission), writes nothing, exit 1.
 // Exit 2 is a usage error. Everything read here was written by a stranger: it is data, never run.
 import fs from 'node:fs';
@@ -17,19 +17,22 @@ const ATTACHMENT = /https?:\/\/[^\s)\]>"']*\.zip\b[^\s)\]>"']*/gi;
 const GITHUB_ZIP = /^https:\/\/github\.com\/user-attachments\/files\/\d+\/[A-Za-z0-9._-]+\.zip$/;
 const HEADINGS = ['Theme name', 'Author credit', 'Based on', 'Theme zip', 'Agreement'];
 
+// The palette options of the form's dropdown, in firmware palette order (0-3).
+const PALETTES = ['UMBRAVOX', 'BAPH0MAU5', 'COSMIC MUFFIN', 'SLICK'];
+
 // One short line of text from a form field.
 const line = (s) => String(s).split('\n')[0].replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60).trim();
 const no = (error) => ({ ok: false, error });
 
 // The issue form's body is "### Heading\n\nvalue" blocks; an empty optional field reads "_No response_".
-// -> {ok:true, name, author, basedOn, zipUrl} | {ok:false, error}
+// -> {ok:true, name, author, basedOn, palette, zipUrl} | {ok:false, error}
 export function parseSubmission(body) {
   const text = String(body ?? '').replace(/\r\n?/g, '\n');
   const fields = {};
   const parts = text.split(/^### +(.+?) *$/m);                 // [before, heading, value, heading, value, ...]
   for (let i = 1; i + 1 < parts.length; i += 2) if (!(parts[i] in fields)) fields[parts[i]] = parts[i + 1].trim();
   for (const h of HEADINGS) if (!(h in fields)) return no('This does not look like the theme submission form (the "' + h + '" field is missing). Please use the Share button in the designer.');
-  const val = (h) => (fields[h] === '_No response_' ? '' : fields[h]);
+  const val = (h) => (h in fields && fields[h] !== '_No response_' ? fields[h] : '');
 
   const name = line(val('Theme name'));
   if (!name) return no('The theme name is empty.');
@@ -37,13 +40,16 @@ export function parseSubmission(body) {
   const basedOn = line(val('Based on'));
   if (basedOn && !FOLDER_RE.test(basedOn)) return no('The "Based on" field must be the folder name of a gallery theme (letters, digits, - and _), or empty.');
 
+  // Optional (older forms lack it): the exact option text, else 0. Case-sensitive, as the dropdown only offers these.
+  const palette = Math.max(0, PALETTES.indexOf(val('Palette') ?? ''));
+
   const boxes = fields['Agreement'].split('\n').filter((l) => /^\s*- \[[ xX]\]/.test(l));
   if (boxes.length < 2 || !boxes.every((l) => /^\s*- \[[xX]\]/.test(l))) return no('Both boxes in the form must be ticked before a theme can be accepted.');
 
   const links = text.match(ATTACHMENT) || [];
   if (links.length !== 1) return no('The form must hold exactly one zip: drag the theme zip the designer saved into the "Theme zip" field. Found ' + links.length + '.');
   if (!GITHUB_ZIP.test(links[0]) || !val('Theme zip').includes(links[0])) return no('The theme zip must be dragged into the "Theme zip" field of the form, not linked from somewhere else.');
-  return { ok: true, name, author, basedOn, zipUrl: links[0] };
+  return { ok: true, name, author, basedOn, palette, zipUrl: links[0] };
 }
 
 function main(argv) {
@@ -74,7 +80,7 @@ function main(argv) {
     fs.writeFileSync(path.join(dir, f.name), f.data, { flag: 'wx' });
   }
   const record = { folder: z.folder, name, author: sub.author, basedOn: sub.basedOn };
-  fs.writeFileSync(path.join(out, 'submission.json'), JSON.stringify(z.format === 2 ? { ...record, format: 2 } : record) + '\n');
+  fs.writeFileSync(path.join(out, 'submission.json'), JSON.stringify(z.format === 2 ? { ...record, format: 2, palette: sub.palette } : record) + '\n');
   return 0;
 }
 
