@@ -84,3 +84,10 @@ test('a 2.0 theme is listed with its palette, screens and files with their subfo
   assert.equal('palette' in buildIndex(root).themes.find((e) => e.folder === 'ember'), false, 'v1 entries are unchanged');
   assert.match(findClash(buildIndex(root), { folder: 'new', name: 'slick' }), /already has a theme called SLICK/);
 });
+
+test('a theme.json or meta.json starting with a byte order mark is indexed, as staging reads it', () => {
+  const bom = '﻿';
+  const root = repo({ bomb: { json: bom + JSON.stringify({ format: 1, name: 'BOMB' }), meta: null } });
+  fs.writeFileSync(path.join(root, 'themes', 'bomb', 'meta.json'), bom + JSON.stringify({ login: 'x', issue: 1, added: '2026-12-01', author: 'A', basedOn: '' }));
+  assert.equal(buildIndex(root).themes.find((e) => e.folder === 'bomb').name, 'BOMB');
+});

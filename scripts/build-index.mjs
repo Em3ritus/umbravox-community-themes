@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PACK_FILES, FOLDER_RE, V2_PATH_RE } from './zipread.mjs';
+import { PACK_FILES, FOLDER_RE, V2_PATH_RE, themeJson } from './zipread.mjs';
 
 export const BUILT_IN = ['UMBRAVOX', 'BAPH0MAU5', 'CVLT OF BAPH0MAU5', 'COSMIC MUFFIN'];
 const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toUpperCase();
@@ -37,7 +37,11 @@ export function buildIndex(root) {
     const read = (n) => {
       const p = path.join(dir, folder, n);
       if (!fs.existsSync(p)) throw bad('no ' + n);
-      try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { throw bad(n + ' is not valid JSON'); }
+      // The same reader staging uses (a leading byte order mark is dropped), so the two cannot disagree.
+      let v = null;
+      try { v = themeJson(fs.readFileSync(p)); } catch (e) { /* unreadable: handled below */ }
+      if (v === null) throw bad(n + ' is not valid JSON');
+      return v;
     };
     const theme = read('theme.json'), meta = read('meta.json');
     if (typeof theme.name !== 'string' || !theme.name.trim()) throw bad('theme.json has no name');

@@ -36,12 +36,12 @@ function crc32(data) {
   return (c ^ 0xFFFFFFFF) >>> 0;
 }
 
-// The theme's own name: the "name" inside theme.json. The gallery lists a theme under this name, so every check on
-// names uses it, never the name typed into the form. -> the name, or null when there is none to read.
 // The parsed theme.json (UTF-8, a leading byte order mark dropped), or null when it is not JSON.
 export function themeJson(bytes) {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); } catch (e) { return null; }
 }
+// The theme's own name: the "name" inside theme.json. The gallery lists a theme under this name, so every check on
+// names uses it, never the name typed into the form. -> the name, or null when there is none to read.
 export function themeName(bytes) {
   try {
     const t = themeJson(bytes);
