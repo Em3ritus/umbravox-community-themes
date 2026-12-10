@@ -47,3 +47,9 @@ figcaption { margin-top: 4px; color: var(--muted); font-size: 0.8rem; }
 .msg:empty { display: none; }
 .foot { margin-top: 28px; color: var(--muted); font-size: 0.88rem; }
 .foot p { margin: 4px 0; }
+
+.mark { display: inline-block; margin-left: 6px; padding: 1px 8px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; vertical-align: middle; white-space: nowrap; }
+.shots.one { grid-template-columns: 1fr; }
+.screens { margin: 0 0 12px; }
+.screens summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; min-height: 40px; display: flex; align-items: center; }
+.screens .shots { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
