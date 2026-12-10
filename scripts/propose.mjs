@@ -43,7 +43,7 @@ function readPackV2(src) {
   for (const top of fs.readdirSync(src)) {
     const p = path.join(src, top), st = fs.lstatSync(p);
     const names = st.isDirectory() ? fs.readdirSync(p).map((f) => top + '/' + f) : [top];
-    if (st.isDirectory() && !(top in V2_LIMITS.counts)) return null;
+    if (st.isDirectory() && !Object.hasOwn(V2_LIMITS.counts, top)) return null;
     if (!st.isDirectory() && !st.isFile()) return null;
     for (const n of names) {
       if (!V2_PATH_RE.test(n)) return null;

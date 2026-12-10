@@ -25,6 +25,10 @@ export function folderName(name) {
   return f || 'pack';
 }
 
+// Names Windows treats as devices (the firmware's dosReserved in device/sdcmd.h): a folder or file with one cannot be opened on a PC.
+export const DOS_RESERVED_RE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+const DEVICE_NAME = (what) => what + ' is a name Windows reserves for a device, so a PC could not open it. Pick another name.';
+
 let table = null;
 function crc32(data) {
   if (!table) {
@@ -237,6 +241,8 @@ function readV2(bytes, dv, z, prefix, L) {
       if (PACK_FILES.includes(rel)) return no(rel + ' is a file of the older theme format; a 2.0 theme does not use it. Save the theme from the 2.0 designer again.');
       return no(JSON.stringify(rel) + ' is not part of a 2.0 theme. A 2.0 theme holds only theme.json and files in ' + V2_DIRS.join(', ') + ', named as the designer names them.');
     }
+    const base = rel.slice(rel.lastIndexOf('/') + 1).replace(/\.[^.]*$/, '');
+    if (DOS_RESERVED_RE.test(base)) return no(DEVICE_NAME(rel));
     if (seen.has(rel)) return no(rel + ' is in the zip twice.');
     seen.add(rel);
     const kind = rel === 'theme.json' ? 'theme' : rel.slice(0, rel.indexOf('/'));
@@ -259,5 +265,7 @@ function readV2(bytes, dv, z, prefix, L) {
   const name = themeName(tj.data);
   if (!name) return no(NO_NAME);
   files.sort((a, b) => (a.name === 'theme.json' ? -1 : b.name === 'theme.json' ? 1 : a.name < b.name ? -1 : 1));
-  return { ok: true, format: 2, folder: folderName(name), files };
+  const folder = folderName(name);
+  if (DOS_RESERVED_RE.test(folder)) return no(DEVICE_NAME('The theme name ' + JSON.stringify(name.slice(0, 40))));
+  return { ok: true, format: 2, folder, files };
 }

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PACK_FILES, FOLDER_RE, V2_PATH_RE, themeJson } from './zipread.mjs';
 
-export const BUILT_IN = ['UMBRAVOX', 'BAPH0MAU5', 'CVLT OF BAPH0MAU5', 'COSMIC MUFFIN'];
+export const BUILT_IN = ['UMBRAVOX', 'BAPH0MAU5', 'CVLT OF BAPH0MAU5', 'COSMIC MUFFIN', 'CVLT', 'SLICK'];  // the 2.0 example names too: a stranger's theme must not carry them
 const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toUpperCase();
 // The relative paths of a 2.0 theme's files, theme.json first, then the rest sorted.
 function v2Files(base) {

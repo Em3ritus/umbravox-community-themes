@@ -172,17 +172,19 @@ test('a commit that is not a full hash is refused for the pull request text', ()
 });
 
 // ---- 2.0 themes ----
-import { slickFiles } from './_zip.mjs';
+import { slickFiles, text } from './_zip.mjs';
+// The SLICK example, renamed: SLICK itself is a reserved name that a submission may not carry.
+const sleekFiles = () => slickFiles().map((f) => (f.name === 'theme.json' ? { name: f.name, data: text(new TextDecoder().decode(f.data).replace('"SLICK"', '"SLEEK"')) } : { name: f.name, data: f.data }));
 const IDS = ['scan', 'domain', 'codex', 'menu', 'mesh', 'omens', 'echoes', 'attune', 'aspect', 'detail', 'files', 'themes'];
 const meters = (s = 'green') => Object.fromEntries([0, 1, 2, 3].map((p) => [String(p), IDS.map(() => s)]));
 // A 2.0 artifact: the slick fixture, a 1x1-ish PNG per screen and check.json.
 function artifact2(o = {}) {
   const d = tmp('uvt-art2-');
   fs.writeFileSync(path.join(d, 'result.txt'), 'OK\n');
-  const sub = o.sub ?? { folder: 'slick', name: 'SLICK', author: 'Some One', basedOn: '', format: 2, palette: 3 };
+  const sub = o.sub ?? { folder: 'sleek', name: 'SLEEK', author: 'Some One', basedOn: '', format: 2, palette: 3 };
   fs.writeFileSync(path.join(d, 'submission.json'), JSON.stringify(sub));
   const src = path.join(d, 'pack', sub.folder);
-  const files = o.files ?? slickFiles().map((f) => ({ name: f.name, data: f.data }));
+  const files = o.files ?? sleekFiles();
   for (const f of files) { fs.mkdirSync(path.dirname(path.join(src, f.name)), { recursive: true }); fs.writeFileSync(path.join(src, f.name), f.data); }
   fs.mkdirSync(path.join(d, 'previews'));
   const ids = o.ids ?? IDS;
@@ -197,13 +199,13 @@ test('a 2.0 submission is staged with its subfolders, a picture per screen, and 
   const root = tmp('uvt-root-');
   const r = stageSubmission(artifact2(), root, ctx);
   assert.equal(r.ok, true, r.error);
-  assert.equal(r.folder, 'slick'); assert.equal(r.name, 'SLICK'); assert.equal(r.format, 2); assert.equal(r.palette, 3);
+  assert.equal(r.folder, 'sleek'); assert.equal(r.name, 'SLEEK'); assert.equal(r.format, 2); assert.equal(r.palette, 3);
   assert.deepEqual(r.screens, IDS); assert.deepEqual(r.meters, meters());
   assert.ok(r.files.includes('screens/scan.json') && r.files.includes('theme.json'));
-  assert.ok(fs.existsSync(path.join(root, 'themes/slick/screens/scan.json')));
-  assert.ok(fs.existsSync(path.join(root, 'themes/slick/sets/bars.json')));
-  assert.deepEqual(fs.readdirSync(path.join(root, 'previews/slick')).sort(), IDS.map((i) => i + '.png').sort());
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'themes/slick/meta.json'), 'utf8')), { login: 'someone', issue: 12, added: '2026-11-17', author: 'Some One', basedOn: '', palette: 3 });
+  assert.ok(fs.existsSync(path.join(root, 'themes/sleek/screens/scan.json')));
+  assert.ok(fs.existsSync(path.join(root, 'themes/sleek/sets/bars.json')));
+  assert.deepEqual(fs.readdirSync(path.join(root, 'previews/sleek')).sort(), IDS.map((i) => i + '.png').sort());
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'themes/sleek/meta.json'), 'utf8')), { login: 'someone', issue: 12, added: '2026-11-17', author: 'Some One', basedOn: '', palette: 3 });
 });
 
 test('a 2.0 artifact with anything unexpected is refused, and nothing is written', () => {
@@ -223,12 +225,12 @@ test('a 2.0 artifact with anything unexpected is refused, and nothing is written
     'check.json screens that are not the theme.json screens': { ids: ['scan'], check: { palette: 3, screens: ['scan'], meters: Object.fromEntries([0, 1, 2, 3].map((k) => [String(k), ['green']])) } },
     'check.json screens in another order': { ids: [...IDS].reverse() },
     'a screens file the manifest does not list': { files: [...sl, { name: 'screens/extra.json', data: sl.find((f) => f.name === 'screens/scan.json').data }] },
-    'a folder that is not the name folded': { sub: { folder: 'Other_Dir', name: 'SLICK', author: '', basedOn: '', format: 2, palette: 3 } },
+    'a folder that is not the name folded': { sub: { folder: 'Other_Dir', name: 'SLEEK', author: '', basedOn: '', format: 2, palette: 3 } },
     'a 2.0 submission whose theme.json says format 1': { files: sl.map((f) => (f.name === 'theme.json' ? { name: f.name, data: Buffer.from(Buffer.from(f.data).toString().replace('"format": 2', '"format": 1')) } : f)) },
     'meters of the wrong length': { check: { palette: 3, screens: IDS, meters: { ...meters(), 2: ['green'] } } },
     'an unknown meter status': { check: { palette: 3, screens: IDS, meters: meters('purple') } },
-    'a palette that is not 0 to 3': { sub: { folder: 'slick', name: 'SLICK', author: '', basedOn: '', format: 2, palette: 4 } },
-    'a format that is neither 1 nor 2': { sub: { folder: 'slick', name: 'SLICK', author: '', basedOn: '', format: 3, palette: 0 } },
+    'a palette that is not 0 to 3': { sub: { folder: 'sleek', name: 'SLEEK', author: '', basedOn: '', format: 2, palette: 4 } },
+    'a format that is neither 1 nor 2': { sub: { folder: 'sleek', name: 'SLEEK', author: '', basedOn: '', format: 3, palette: 0 } },
   };
   for (const [what, o] of Object.entries(cases)) {
     const root = tmp('uvt-root-');
@@ -238,21 +240,21 @@ test('a 2.0 artifact with anything unexpected is refused, and nothing is written
   }
 });
 
-test('clash across formats: a 1.0 theme called slick blocks a 2.0 SLICK', () => {
+test('clash across formats: a 1.0 theme called sleek blocks a 2.0 SLEEK', () => {
   const root = tmp('uvt-root-');
-  assert.equal(stageSubmission(artifact({ sub: { folder: 'slick', name: 'SLICK', author: '', basedOn: '' }, folderOnDisk: 'slick', files: { 'theme.json': '{"format":1,"name":"SLICK"}' } }), root, ctx).ok, true);
+  assert.equal(stageSubmission(artifact({ sub: { folder: 'sleek', name: 'SLEEK', author: '', basedOn: '' }, folderOnDisk: 'sleek', files: { 'theme.json': '{"format":1,"name":"SLEEK"}' } }), root, ctx).ok, true);
   const r = stageSubmission(artifact2(), root, { ...ctx, issue: 13 });
   assert.equal(r.ok, false); assert.match(r.error, /already has a theme/);
   const root2 = tmp('uvt-root-');
   assert.equal(stageSubmission(artifact2(), root2, ctx).ok, true);
-  assert.match(stageSubmission(artifact({ sub: { folder: 'slick', name: 'SLICK', author: '', basedOn: '' }, folderOnDisk: 'slick', files: { 'theme.json': '{"format":1,"name":"SLICK"}' } }), root2, { ...ctx, issue: 14 }).error, /already has/);
+  assert.match(stageSubmission(artifact({ sub: { folder: 'sleek', name: 'SLEEK', author: '', basedOn: '' }, folderOnDisk: 'sleek', files: { 'theme.json': '{"format":1,"name":"SLEEK"}' } }), root2, { ...ctx, issue: 14 }).error, /already has/);
 });
 
 test('the pull request text for a 2.0 theme: Scan large, the other screens in a table, palette name, meter table', () => {
   const root = tmp('uvt-root-');
   const r = stageSubmission(artifact2({ check: { palette: 3, screens: IDS, meters: { ...meters(), 1: IDS.map((_, i) => (i === 3 ? 'red' : 'amber')) } } }), root, ctx);
   const b = prBody(r, prCtx);
-  const raw = 'https://raw.githubusercontent.com/Em3ritus/umbravox-community-themes/' + SHA + '/previews/slick/';
+  const raw = 'https://raw.githubusercontent.com/Em3ritus/umbravox-community-themes/' + SHA + '/previews/sleek/';
   assert.ok(b.includes(raw + 'scan.png')); assert.ok(b.includes(raw + 'codex.png'));
   assert.ok(b.includes('SLICK')); assert.match(b, /Palette: \*\*SLICK\*\*/);
   assert.match(b, /UMBRAVOX/); assert.match(b, /BAPH0MAU5/); assert.match(b, /COSMIC MUFFIN/);

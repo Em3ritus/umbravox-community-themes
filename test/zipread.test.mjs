@@ -212,3 +212,18 @@ test('a v1 zip still gives the old result', () => {
   assert.match(readZip(zip([{ name: 'theme.json', data: THEME }])).error, /inside one theme folder/);
   assert.match(readZip(zip([{ name: 'ember/theme.json', data: THEME }, { name: 'ember/screens/scan.json', data: THEME }])).error, /not allowed/);
 });
+
+test('a 2.0 zip with a device name (CON, nul, COM1...) as the theme folder or a file name is refused in one plain line', () => {
+  const named = (n) => zip(SLICK.map((f) => (f.name === 'theme.json' ? { ...f, data: text('{"format":2,"name":"' + n + '"}') } : f)));
+  for (const n of ['CON', 'con', 'Prn', 'AUX', 'nul', 'COM1', 'com9', 'LPT5']) {
+    const e = oneLine(readZip(named(n)));
+    assert.match(e, /Windows|reserved|device/i, n);
+    assert.ok(e.length <= 200, e.length + '');
+  }
+  assert.equal(readZip(named('COM10')).ok, true);
+  for (const p of ['art/nul.art', 'fonts/com1.fnt', 'video/lpt9.vid', 'screens/aux.json', 'sets/prn.json']) {
+    const e = oneLine(readZip(withFile(p, text('x'))));
+    assert.match(e, /Windows|reserved|device/i, p);
+    assert.ok(e.length <= 200, e.length + '');
+  }
+});
