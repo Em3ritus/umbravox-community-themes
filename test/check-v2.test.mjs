@@ -64,6 +64,51 @@ test('the command line prints the line and exits 1 on a refusal', () => {
   assert.equal(ok.status, 0);
 });
 
+test('exit 1 line: first non-empty, control characters stripped', () => {
+  const fw = fakeFw('process.stdout.write("\\n\\x1b[31mBad\\x07 line\\n"); process.exit(1);');
+  const r = run(fw);
+  assert.equal(r.ok, false);
+  assert.equal(r.line, '[31mBad line');
+  assert.ok([...r.line].every((c) => c.charCodeAt(0) >= 0x20 && c.charCodeAt(0) !== 0x7f));
+});
+
+test('exit 1 line is capped at 200 characters', () => {
+  const r = run(fakeFw('console.log("a".repeat(500)); process.exit(1);'));
+  assert.equal(r.line.length, 200);
+});
+
+test('exit 1 with only control characters gives the could-not-finish line', () => {
+  assert.deepEqual(run(fakeFw('console.log("\\x07\\x1b"); process.exit(1);')), { ok: false, line: FAIL });
+});
+
+test('a tool that kills itself with SIGKILL gives the could-not-finish line', () => {
+  assert.deepEqual(run(fakeFw('process.kill(process.pid, "SIGKILL");')), { ok: false, line: FAIL });
+});
+
+test('dir or out starting with a dash is refused without spawning', () => {
+  const fw = fakeFw('process.exit(0);');
+  assert.deepEqual(run(fw, { dir: '--evil' }), { ok: false, line: FAIL });
+  assert.deepEqual(run(fw, { out: '-x' }), { ok: false, line: FAIL });
+});
+
+test('the command line refuses missing or dash-leading values with exit 2', () => {
+  const fw = fakeFw('process.exit(0);');
+  const cli = (...a) => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'check-v2.mjs'), ...a], { encoding: 'utf8' });
+  for (const a of [
+    ['--fw', fw, '--dir', '--out', 'o'],
+    ['--fw', fw, '--dir', '-d', '--out', 'o'],
+    ['--fw', fw, '--dir', 'd', '--out', '-o'],
+    ['--fw', '-f', '--dir', 'd', '--out', 'o'],
+    ['--fw', fw, '--dir', 'd', '--out', 'o', '--palette', '-1'],
+    ['--fw', fw, '--dir', 'd', '--out', 'o', '--palette'],
+    ['--fw', fw, '--dir', 'd'],
+  ]) {
+    const r = cli(...a);
+    assert.equal(r.status, 2, a.join(' '));
+    assert.match(r.stderr, /usage/);
+  }
+});
+
 test('real firmware', (t) => {
   const fw = process.env.UMBRAVOX_FW;
   if (!fw) return t.skip('skipped: set UMBRAVOX_FW');

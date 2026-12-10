@@ -12,24 +12,41 @@ const NO_TOOL = '2.0 themes are accepted from the UMBRAVOX 2.0 release on.';
 const TOO_SLOW = 'The check took too long; the theme is too heavy to check.';
 const COULD_NOT = 'The checks could not finish. A maintainer will look at it.';
 
+// The first non-empty line, without control characters, at most 200 characters.
+function refusalLine(stdout) {
+  for (const raw of String(stdout || '').split('\n')) {
+    const line = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200);
+    if (line) return line;
+  }
+  return '';
+}
+
 export function runCheck({ fw, dir, palette, out, timeoutMs = 300000 }) {
   const tool = path.join(fw, 'tools', 'v2-preview.mjs');
   if (!fs.existsSync(tool)) return { ok: false, line: NO_TOOL };
+  if (String(dir).startsWith('-') || String(out).startsWith('-')) return { ok: false, line: COULD_NOT };
   const r = spawnSync(process.execPath,
     ['--max-old-space-size=1024', tool, dir, '--palette', String(palette), '--out', out],
     { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
   if (r.error && r.error.code === 'ETIMEDOUT') return { ok: false, line: TOO_SLOW };
   if (r.error || r.signal) return { ok: false, line: COULD_NOT };
   if (r.status === 0) return { ok: true };
-  if (r.status === 1) return { ok: false, line: (r.stdout || '').split('\n')[0].trim() || COULD_NOT };
+  if (r.status === 1) return { ok: false, line: refusalLine(r.stdout) || COULD_NOT };
   return { ok: false, line: COULD_NOT };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2);
-  const get = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
+  let bad = false;
+  const get = (k) => {
+    const i = a.indexOf(k);
+    if (i < 0) return undefined;
+    const v = a[i + 1];
+    if (v === undefined || v.startsWith('-')) { bad = true; return undefined; }
+    return v;
+  };
   const fw = get('--fw'), dir = get('--dir'), out = get('--out'), pal = get('--palette');
-  if (!fw || !dir || !out) {
+  if (bad || !fw || !dir || !out) {
     console.error('usage: check-v2.mjs --fw <dir> --dir <dir> --palette N --out <dir>');
     process.exit(2);
   }
