@@ -68,6 +68,10 @@ export function cardHtml(t) {
     '</article>';
 }
 
+export const doneMessage = (t) => t.format === 2
+  ? 'Downloaded ' + t.folder + '.zip. Unzip it, copy the ' + t.folder + ' folder into the themes folder on the SD card, then choose it under MENU > THEMES.'
+  : 'Downloaded ' + t.folder + '.zip. Unzip it and copy the ' + t.folder + ' folder into the themes folder on the SD card.';
+
 // ---- browser only --------------------------------------------------------------------------------------------
 async function downloadZip(entry, msg) {
   msg.textContent = 'Preparing the zip...';
@@ -83,7 +87,7 @@ async function downloadZip(entry, msg) {
     a.download = entry.folder + '.zip';
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    msg.textContent = 'Downloaded ' + entry.folder + '.zip. Unzip it and copy the ' + entry.folder + ' folder into the themes folder on the SD card.';
+    msg.textContent = doneMessage(entry);
   } catch (e) { msg.textContent = 'The zip could not be made: ' + e.message + '.'; }
 }
 

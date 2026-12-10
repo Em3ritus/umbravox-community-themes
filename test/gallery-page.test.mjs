@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cardHtml, escapeHtml, zipPaths, DESIGNER, DESIGNER_V2, REPO, V2_PATH_RE as SITE_V2_RE } from '../site/gallery.js';
+import { cardHtml, escapeHtml, zipPaths, doneMessage, DESIGNER, DESIGNER_V2, REPO, V2_PATH_RE as SITE_V2_RE } from '../site/gallery.js';
 import { makeZip } from '../site/zip.js';
 import { readZip, V2_PATH_RE } from '../scripts/zipread.mjs';
 
@@ -121,4 +121,9 @@ test('2.0 download keeps only paths the 2.0 rule allows', () => {
 
 test('the gallery copy of the 2.0 path rule is the submission reader\'s', () => {
   assert.equal(SITE_V2_RE.source, V2_PATH_RE.source);
+});
+
+test('the download message: 2.0 says to choose the theme on the device, 1.0 is unchanged', () => {
+  assert.equal(doneMessage(v2()), 'Downloaded slick.zip. Unzip it, copy the slick folder into the themes folder on the SD card, then choose it under MENU > THEMES.');
+  assert.equal(doneMessage(entry()), 'Downloaded ember.zip. Unzip it and copy the ember folder into the themes folder on the SD card.');
 });
