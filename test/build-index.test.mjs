@@ -70,3 +70,17 @@ test('the command writes index.json, and reports a clash with one line', () => {
   assert.equal(broken.status, 1); assert.match(broken.stderr, /broken/);
   assert.equal(cli().status, 2);
 });
+
+test('a 2.0 theme is listed with its palette, screens and files with their subfolders', () => {
+  const root = repo({ ember: { name: 'EMBER' } });
+  const d = path.join(root, 'themes', 'slick');
+  for (const f of ['screens/scan.json', 'screens/menu.json', 'sets/bars.json', 'art/logo.art']) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), 'x'); }
+  fs.writeFileSync(path.join(d, 'theme.json'), JSON.stringify({ format: 2, name: 'SLICK', screens: ['scan', 'menu'] }));
+  fs.writeFileSync(path.join(d, 'meta.json'), JSON.stringify({ login: 'x', issue: 4, added: '2026-12-02', author: 'A', basedOn: '', palette: 3 }));
+  fs.writeFileSync(path.join(d, 'notes.txt'), 'x');
+  const t = buildIndex(root).themes.find((e) => e.folder === 'slick');
+  assert.deepEqual(t, { folder: 'slick', name: 'SLICK', author: 'A', basedOn: '', format: 2, palette: 3, screens: ['scan', 'menu'],
+    files: ['theme.json', 'art/logo.art', 'screens/menu.json', 'screens/scan.json', 'sets/bars.json'], login: 'x', issue: 4, added: '2026-12-02' });
+  assert.equal('palette' in buildIndex(root).themes.find((e) => e.folder === 'ember'), false, 'v1 entries are unchanged');
+  assert.match(findClash(buildIndex(root), { folder: 'new', name: 'slick' }), /already has a theme called SLICK/);
+});

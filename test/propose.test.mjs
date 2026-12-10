@@ -170,3 +170,94 @@ test('the pull request text says when a clip or sounds are included, and that th
 test('a commit that is not a full hash is refused for the pull request text', () => {
   assert.throws(() => prBody({ folder: 'ember', name: 'EMBER', files: ['theme.json'] }, { ...prCtx, sha: 'submit/12' }), /commit/);
 });
+
+// ---- 2.0 themes ----
+import { slickFiles } from './_zip.mjs';
+const IDS = ['scan', 'domain', 'codex', 'menu', 'mesh', 'omens', 'echoes', 'attune', 'aspect', 'detail', 'files', 'themes'];
+const meters = (s = 'green') => Object.fromEntries([0, 1, 2, 3].map((p) => [String(p), IDS.map(() => s)]));
+// A 2.0 artifact: the slick fixture, a 1x1-ish PNG per screen and check.json.
+function artifact2(o = {}) {
+  const d = tmp('uvt-art2-');
+  fs.writeFileSync(path.join(d, 'result.txt'), 'OK\n');
+  const sub = o.sub ?? { folder: 'slick', name: 'SLICK', author: 'Some One', basedOn: '', format: 2, palette: 3 };
+  fs.writeFileSync(path.join(d, 'submission.json'), JSON.stringify(sub));
+  const src = path.join(d, 'pack', sub.folder);
+  const files = o.files ?? slickFiles().map((f) => ({ name: f.name, data: f.data }));
+  for (const f of files) { fs.mkdirSync(path.dirname(path.join(src, f.name)), { recursive: true }); fs.writeFileSync(path.join(src, f.name), f.data); }
+  fs.mkdirSync(path.join(d, 'previews'));
+  const ids = o.ids ?? IDS;
+  for (const id of o.shots ?? ids) fs.writeFileSync(path.join(d, 'previews', id + '.png'), PNG);
+  const check = o.check ?? { palette: 3, screens: ids, meters: meters() };
+  fs.writeFileSync(path.join(d, 'previews', 'check.json'), typeof check === 'string' ? check : JSON.stringify(check));
+  for (const [n, data] of Object.entries(o.extraPreviews ?? {})) fs.writeFileSync(path.join(d, 'previews', n), data);
+  return d;
+}
+
+test('a 2.0 submission is staged with its subfolders, a picture per screen, and the palette in meta.json', () => {
+  const root = tmp('uvt-root-');
+  const r = stageSubmission(artifact2(), root, ctx);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.folder, 'slick'); assert.equal(r.name, 'SLICK'); assert.equal(r.format, 2); assert.equal(r.palette, 3);
+  assert.deepEqual(r.screens, IDS); assert.deepEqual(r.meters, meters());
+  assert.ok(r.files.includes('screens/scan.json') && r.files.includes('theme.json'));
+  assert.ok(fs.existsSync(path.join(root, 'themes/slick/screens/scan.json')));
+  assert.ok(fs.existsSync(path.join(root, 'themes/slick/sets/bars.json')));
+  assert.deepEqual(fs.readdirSync(path.join(root, 'previews/slick')).sort(), IDS.map((i) => i + '.png').sort());
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'themes/slick/meta.json'), 'utf8')), { login: 'someone', issue: 12, added: '2026-11-17', author: 'Some One', basedOn: '', palette: 3 });
+});
+
+test('a 2.0 artifact with anything unexpected is refused, and nothing is written', () => {
+  const sl = slickFiles();
+  const cases = {
+    'an extra preview': { extraPreviews: { 'extra.png': PNG } },
+    'a preview that is not listed': { shots: IDS.slice(0, 11) },
+    'a missing preview': { shots: IDS.slice(0, 11) },
+    'a preview that is not a PNG': { extraPreviews: { 'scan.png': 'GIF89a' } },
+    'a path outside the rule': { files: [...sl, { name: 'screens/Bad.json', data: 'x' }] },
+    'a stray top-level file': { files: [...sl, { name: 'run.sh', data: 'x' }] },
+    'an art file over its cap': { files: [...sl, { name: 'art/big.art', data: Buffer.alloc(196609) }] },
+    'a theme.json over its cap': { files: sl.map((f) => (f.name === 'theme.json' ? { name: f.name, data: Buffer.concat([Buffer.from(f.data), Buffer.alloc(8200, 32)]) } : f)) },
+    'no check.json': { check: null },
+    'check.json that is not JSON': { check: '{nope' },
+    'a screen id that is not allowed': { ids: [...IDS.slice(0, 11), '../x'], shots: [...IDS.slice(0, 11)] },
+    'a duplicate screen id': { ids: [...IDS.slice(0, 11), 'scan'], shots: IDS.slice(0, 11) },
+    'meters of the wrong length': { check: { palette: 3, screens: IDS, meters: { ...meters(), 2: ['green'] } } },
+    'an unknown meter status': { check: { palette: 3, screens: IDS, meters: meters('purple') } },
+    'a palette that is not 0 to 3': { sub: { folder: 'slick', name: 'SLICK', author: '', basedOn: '', format: 2, palette: 4 } },
+    'a format that is neither 1 nor 2': { sub: { folder: 'slick', name: 'SLICK', author: '', basedOn: '', format: 3, palette: 0 } },
+  };
+  for (const [what, o] of Object.entries(cases)) {
+    const root = tmp('uvt-root-');
+    if (o.check === null) { const d = artifact2(); fs.rmSync(path.join(d, 'previews/check.json')); assert.equal(stageSubmission(d, root, ctx).ok, false, what); }
+    else { const r = stageSubmission(artifact2(o), root, ctx); assert.equal(r.ok, false, what); assert.equal(r.error, 'The checks produced something unexpected, so nothing was accepted. A maintainer will look at it.', what); }
+    assert.deepEqual(fs.readdirSync(root), [], what);
+  }
+});
+
+test('clash across formats: a 1.0 theme called slick blocks a 2.0 SLICK', () => {
+  const root = tmp('uvt-root-');
+  assert.equal(stageSubmission(artifact({ sub: { folder: 'slick', name: 'SLICK', author: '', basedOn: '' }, folderOnDisk: 'slick', files: { 'theme.json': '{"format":1,"name":"SLICK"}' } }), root, ctx).ok, true);
+  const r = stageSubmission(artifact2(), root, { ...ctx, issue: 13 });
+  assert.equal(r.ok, false); assert.match(r.error, /already has a theme/);
+  const root2 = tmp('uvt-root-');
+  assert.equal(stageSubmission(artifact2(), root2, ctx).ok, true);
+  assert.match(stageSubmission(artifact({ sub: { folder: 'slick', name: 'SLICK', author: '', basedOn: '' }, folderOnDisk: 'slick', files: { 'theme.json': '{"format":1,"name":"SLICK"}' } }), root2, { ...ctx, issue: 14 }).error, /already has/);
+});
+
+test('the pull request text for a 2.0 theme: Scan large, the other screens in a table, palette name, meter table', () => {
+  const root = tmp('uvt-root-');
+  const r = stageSubmission(artifact2({ check: { palette: 3, screens: IDS, meters: { ...meters(), 1: IDS.map((_, i) => (i === 3 ? 'red' : 'amber')) } } }), root, ctx);
+  const b = prBody(r, prCtx);
+  const raw = 'https://raw.githubusercontent.com/Em3ritus/umbravox-community-themes/' + SHA + '/previews/slick/';
+  assert.ok(b.includes(raw + 'scan.png')); assert.ok(b.includes(raw + 'codex.png'));
+  assert.ok(b.includes('SLICK')); assert.match(b, /Palette: \*\*SLICK\*\*/);
+  assert.match(b, /UMBRAVOX/); assert.match(b, /BAPH0MAU5/); assert.match(b, /COSMIC MUFFIN/);
+  assert.match(b, /\bred\b/); assert.match(b, /Closes #12/); assert.match(b, /Merge to approve/);
+  assert.equal(/cyd\.png/.test(b), false);
+});
+
+test('names and ids in a 2.0 pull request text are escaped like v1', () => {
+  const b = prBody({ ok: true, format: 2, folder: 'x', name: 'A`B @evil', files: ['theme.json'], palette: 0, screens: ['scan', 'a@b'], meters: { 0: ['green', 'green'], 1: ['x', 'y'], 2: ['green', 'green'], 3: ['green', 'green'] } }, prCtx);
+  assert.equal(/@evil/.test(b), false); assert.equal(/a@b/.test(b), false);
+  assert.equal(/\bx\b.*\by\b/.test(b.split('\n').filter((l) => l.startsWith('|')).join('')), false);
+});
