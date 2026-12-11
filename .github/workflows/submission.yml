@@ -17,7 +17,7 @@ jobs:
   check:
     if: contains(github.event.issue.labels.*.name, 'submission') && github.event.issue.state == 'open'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -65,6 +65,23 @@ jobs:
             printf '%s\n' "$msg" > _work/art/result.txt; echo "REFUSED=1" >> "$GITHUB_ENV"
           fi
 
+      # scripts/intake.mjs writes "format": 2 and "palette" (0-3) only for a 2.0 theme: none means a 1.0 theme on
+      # palette 0. Only the digits 1|2 and 0-3 reach $GITHUB_ENV; anything else stops here.
+      - name: Read the theme format and palette
+        if: env.REFUSED == ''
+        run: |
+          fp=$(node -e "
+            try {
+              const s = JSON.parse(require('fs').readFileSync('_work/out/submission.json', 'utf8'));
+              const f = s.format === undefined ? 1 : s.format, p = s.palette === undefined ? 0 : s.palette;
+              if ((f === 1 || f === 2) && [0, 1, 2, 3].includes(p)) process.stdout.write(f + ' ' + p);
+            } catch (e) {}") || fp=''
+          case "$fp" in
+            [12]\ [0-3]) echo "FORMAT=${fp% *}" >> "$GITHUB_ENV"; echo "PALETTE=${fp#* }" >> "$GITHUB_ENV" ;;
+            *) echo "The checks could not finish. A maintainer will look at it; nothing is wrong with your submission that we know of." > _work/art/result.txt
+               echo "REFUSED=1" >> "$GITHUB_ENV" ;;
+          esac
+
       - name: Read the firmware pin
         if: env.REFUSED == ''
         run: echo "FIRMWARE_PIN=$(tr -d '[:space:]' < FIRMWARE_PIN)" >> "$GITHUB_ENV"
@@ -78,7 +95,7 @@ jobs:
           persist-credentials: false
 
       - name: Check the pack with the device's own loader
-        if: env.REFUSED == ''
+        if: env.REFUSED == '' && env.FORMAT == '1'
         run: |
           make -C fw/sim > _work/sim-build.log 2>&1 || { tail -20 _work/sim-build.log; exit 1; }
           if ! out=$(fw/sim/umbravox --check-pack "_work/out/$FOLDER" 2>&1); then
@@ -98,12 +115,26 @@ jobs:
         with:
           version: ${{ env.EMSDK_VERSION }}
           actions-cache-folder: emsdk-cache
-      - name: Draw the preview pictures with the device's drawing code
+      - name: Build the device's drawing code
         if: env.REFUSED == ''
+        run: bash fw/tools/build-designer-wasm.sh > _work/wasm-build.log 2>&1 || { tail -20 _work/wasm-build.log; exit 1; }
+      - name: Draw the preview pictures with the device's drawing code
+        if: env.REFUSED == '' && env.FORMAT == '1'
         run: |
-          bash fw/tools/build-designer-wasm.sh > _work/wasm-build.log 2>&1 || { tail -20 _work/wasm-build.log; exit 1; }
           if ! err=$(node fw/tools/pack-preview.mjs "_work/out/$FOLDER" --out _work/art/previews 2>&1); then
             printf 'The preview pictures could not be drawn: %s\n' "$(printf '%s' "$err" | head -1)" > _work/art/result.txt
+            echo "REFUSED=1" >> "$GITHUB_ENV"
+          fi
+
+      # A 2.0 theme: the firmware's own checker loads it, draws every screen in the chosen palette and writes
+      # <screen id>.png per screen plus check.json. On a refusal the checker prints one plain line, which goes to result.txt.
+      - name: Check a 2.0 theme and draw every screen with the device's drawing code
+        if: env.REFUSED == '' && env.FORMAT == '2'
+        run: |
+          if ! out=$(timeout 330 node scripts/check-v2.mjs --fw fw --dir "_work/out/$FOLDER" --palette "$PALETTE" --out _work/art/previews); then
+            line=$(printf '%s' "$out" | head -1)
+            [ -n "$line" ] || line="The check took too long; the theme is too heavy to check."
+            printf '%s\n' "$line" > _work/art/result.txt
             echo "REFUSED=1" >> "$GITHUB_ENV"
           fi
 

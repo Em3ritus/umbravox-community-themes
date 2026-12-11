@@ -112,3 +112,59 @@ test('the reader prints the zip address for the download step, or the refusal', 
   assert.equal(run('ok.md').status, 0); assert.equal(run('ok.md').stdout.trim(), 'https://github.com/user-attachments/files/5/e.zip');
   assert.equal(run('bad.md').status, 1); assert.match(run('bad.md').stdout, /tick/i);
 });
+
+// The steps of one job, each as its text from "      - " to the next step.
+const steps = (jobText) => jobText.split(/^ {6}- /m).slice(1);
+const stepWith = (jobText, needle) => { const s = steps(jobText).filter((t) => t.includes(needle)); assert.equal(s.length, 1, 'one step holds ' + needle); return s[0]; };
+// The shell script of a step's "run: |" block, unindented.
+const runBlock = (stepText) => { const m = /run: \|\n((?: {10}.*\n?|\n)+)/.exec(stepText); assert.ok(m, 'a run block'); return m[1].replace(/^ {10}/gm, ''); };
+
+test('the check job has a time limit of 15 minutes', () => {
+  assert.match(job(sub, 'check'), /^ {4}timeout-minutes: 15$/m);
+});
+
+test('the 1.0 checks run only for a 1.0 theme, the 2.0 check only for a 2.0 theme', () => {
+  const check = job(sub, 'check');
+  for (const needle of ['--check-pack', 'pack-preview.mjs']) assert.match(stepWith(check, needle), /if: env\.REFUSED == '' && env\.FORMAT == '1'\n/, needle);
+  const v2 = stepWith(check, 'check-v2.mjs');
+  assert.match(v2, /if: env\.REFUSED == '' && env\.FORMAT == '2'\n/);
+  assert.match(v2, /timeout 330 node scripts\/check-v2\.mjs --fw fw --dir "_work\/out\/\$FOLDER" --palette "\$PALETTE" --out _work\/art\/previews/);
+  assert.match(v2, /_work\/art\/result\.txt/); assert.match(v2, /REFUSED=1/);
+  const wasm = stepWith(check, 'build-designer-wasm.sh');
+  assert.equal(/FORMAT/.test(wasm), false, 'the drawing code is built for both formats');
+  assert.ok(check.indexOf('build-designer-wasm.sh') < check.indexOf('check-v2.mjs'), 'built before the 2.0 check');
+});
+
+test('check-v2.mjs runs only in the read-only check job', () => {
+  assert.ok(job(sub, 'check').includes('check-v2.mjs'));
+  assert.equal(job(sub, 'propose').includes('check-v2'), false);
+  assert.equal(/check-v2/.test(pub) || /check-v2/.test(tests), false);
+});
+
+test('the format and palette come from submission.json, validated, and anything else is refused', () => {
+  const check = job(sub, 'check');
+  const s = stepWith(check, 'FORMAT=');
+  assert.ok(check.indexOf('Unpack the zip') < check.indexOf(s), 'read after the zip is unpacked');
+  assert.ok(check.indexOf(s) < check.indexOf('--check-pack'), 'read before the checks');
+  const script = runBlock(s);
+  const runWith = (json) => {
+    const d = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR || '/tmp'), 'uvt-fmt-'));
+    fs.mkdirSync(path.join(d, '_work/out'), { recursive: true }); fs.mkdirSync(path.join(d, '_work/art'), { recursive: true });
+    if (json !== null) fs.writeFileSync(path.join(d, '_work/out/submission.json'), json);
+    const env = path.join(d, 'env'); fs.writeFileSync(env, '');
+    const r = spawnSync('bash', ['-e', '-c', script], { cwd: d, encoding: 'utf8', env: { ...process.env, GITHUB_ENV: env } });
+    assert.equal(r.status, 0, r.stderr);
+    const vars = Object.fromEntries(fs.readFileSync(env, 'utf8').split('\n').filter(Boolean).map((l) => l.split('=')));
+    const result = fs.existsSync(path.join(d, '_work/art/result.txt')) ? fs.readFileSync(path.join(d, '_work/art/result.txt'), 'utf8') : '';
+    return { vars, result, lines: fs.readFileSync(env, 'utf8').split('\n').filter(Boolean) };
+  };
+  assert.deepEqual(runWith('{"folder":"ember","name":"EMBER"}').vars, { FORMAT: '1', PALETTE: '0' });
+  assert.deepEqual(runWith('{"folder":"slick","name":"SLICK","format":2,"palette":3}').vars, { FORMAT: '2', PALETTE: '3' });
+  assert.deepEqual(runWith('{"folder":"slick","name":"SLICK","format":2}').vars, { FORMAT: '2', PALETTE: '0' });
+  for (const bad of ['{"format":3}', '{"format":"2"}', '{"format":2,"palette":4}', '{"format":2,"palette":-1}', '{"format":2,"palette":1.5}',
+    '{"format":2,"palette":"1\\nREFUSED="}', '{"format":"2\\nX=1"}', 'not json', null]) {
+    const r = runWith(bad);
+    assert.deepEqual(r.lines, ['REFUSED=1'], String(bad));
+    assert.match(r.result, /could not finish/, String(bad));
+  }
+});

@@ -18,6 +18,7 @@ test('the fields, in order, with the ids the Share link uses and the labels the 
     { type: 'input', id: 'theme-name', label: 'Theme name' },
     { type: 'input', id: 'author', label: 'Author credit' },
     { type: 'input', id: 'based-on', label: 'Based on' },
+    { type: 'dropdown', id: 'palette', label: 'Palette' },
     { type: 'textarea', id: 'zip', label: 'Theme zip' },
     { type: 'checkboxes', id: 'agreement', label: 'Agreement' },
   ]);
@@ -42,10 +43,18 @@ test('the name and the zip are required; author and based-on are not', () => {
 
 test('a body GitHub would write from this form is accepted by the reader', () => {
   const boxes = [...form.matchAll(/^ {8}- label: (.+)$/gm)].map((m) => '- [x] ' + m[1].replace(/^"|"$/g, ''));
-  const values = { 'Theme name': 'EMBER', 'Author credit': '_No response_', 'Based on': '_No response_', 'Theme zip': '[ember.zip](https://github.com/user-attachments/files/1/ember.zip)', Agreement: boxes.join('\n') };
+  const values = { 'Theme name': 'EMBER', 'Author credit': '_No response_', 'Based on': '_No response_', Palette: 'SLICK', 'Theme zip': '[ember.zip](https://github.com/user-attachments/files/1/ember.zip)', Agreement: boxes.join('\n') };
   const body = fields.map((f) => '### ' + f.label + '\n\n' + values[f.label] + '\n').join('\n');
   const r = parseSubmission(body);
   assert.equal(r.ok, true, r.error);
+});
+
+test('the palette dropdown offers the four palettes in order, is optional, and is what the Share link fills in', () => {
+  const at = form.indexOf('id: palette');
+  const block = form.slice(at, form.indexOf('  - type:', at));
+  assert.deepEqual([...block.matchAll(/^ {8}- (.+)$/gm)].map((m) => m[1].trim()), ['UMBRAVOX', 'BAPH0MAU5', 'COSMIC MUFFIN', 'SLICK']);
+  assert.equal(/required: true/.test(block), false);
+  assert.equal(parseSubmission(fields.map((f) => '### ' + f.label + '\n\n' + (f.label === 'Palette' ? 'SLICK' : f.label === 'Theme zip' ? 'https://github.com/user-attachments/files/1/e.zip' : f.label === 'Agreement' ? '- [x] a\n- [x] b' : 'X') + '\n').join('\n')).palette, 3);
 });
 
 test('the report form, the rules and the readme exist; blank issues are off', () => {

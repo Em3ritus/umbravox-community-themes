@@ -48,3 +48,20 @@ export function zip(entries, opts = {}) {
 
 export const text = (s) => enc.encode(s);
 export const THEME = text('{"format":1,"name":"EMBER"}');
+
+// The SLICK 2.0 theme (a copy of the firmware's docs/v2/examples/slick), as [{name: relative path, data}], sorted.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+export const SLICK_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'v2', 'slick');
+export function slickFiles() {
+  const out = [];
+  const walk = (rel) => {
+    for (const d of fs.readdirSync(path.join(SLICK_DIR, rel), { withFileTypes: true })) {
+      const r = rel ? rel + '/' + d.name : d.name;
+      if (d.isDirectory()) walk(r); else out.push({ name: r, data: new Uint8Array(fs.readFileSync(path.join(SLICK_DIR, r))) });
+    }
+  };
+  walk('');
+  return out.sort((a, b) => (a.name < b.name ? -1 : 1));
+}

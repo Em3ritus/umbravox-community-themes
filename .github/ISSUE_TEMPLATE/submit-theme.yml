@@ -26,6 +26,16 @@ body:
     attributes:
       label: Based on
       description: Filled in by the designer when you started from a gallery theme. Leave it as it is.
+  - type: dropdown
+    id: palette
+    attributes:
+      label: Palette
+      description: "For 2.0 themes: the palette the theme was made for. The Share button fills this in."
+      options:
+        - UMBRAVOX
+        - BAPH0MAU5
+        - COSMIC MUFFIN
+        - SLICK
   - type: textarea
     id: zip
     attributes:

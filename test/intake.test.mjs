@@ -15,12 +15,22 @@ const body = (o = {}) => [
   '### Theme name', '', o.name ?? 'EMBER', '',
   '### Author credit', '', o.author ?? 'someone', '',
   '### Based on', '', o.basedOn ?? '_No response_', '',
+  ...(o.palette === undefined ? [] : ['### Palette', '', o.palette, '']),
   '### Theme zip', '', o.zip ?? '[ember.zip](' + URL1 + ')', '',
   '### Agreement', '', o.boxes ?? '- [x] I made everything in this theme, or I have the right to share it publicly.\n- [X] I have read the content rules and agree this theme may be removed at any time.', '',
 ].join('\n');
 
 test('a well-formed submission', () => {
-  assert.deepEqual(parseSubmission(body()), { ok: true, name: 'EMBER', author: 'someone', basedOn: '', zipUrl: URL1 });
+  assert.deepEqual(parseSubmission(body()), { ok: true, name: 'EMBER', author: 'someone', basedOn: '', palette: 0, zipUrl: URL1 });
+});
+
+test('palette is optional and read by its exact option text; anything else is 0', () => {
+  assert.equal(parseSubmission(body()).palette, 0);                       // a form without the Palette heading
+  for (const [text, n] of [['UMBRAVOX', 0], ['BAPH0MAU5', 1], ['COSMIC MUFFIN', 2], ['SLICK', 3], ['  SLICK \n', 3]]) {
+    const r = parseSubmission(body({ palette: text }));
+    assert.equal(r.ok, true, r.error); assert.equal(r.palette, n, text);
+  }
+  for (const text of ['_No response_', 'nonsense', 'slick', 'BAPHOMAU5', '2', '']) assert.equal(parseSubmission(body({ palette: text })).palette, 0, text);
 });
 
 test('Windows line endings and a bare link are read the same', () => {
@@ -127,4 +137,26 @@ test('the command with missing arguments prints its usage', () => {
   const r = spawnSync('node', ['scripts/intake.mjs'], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /--body <file> --zip <file> --out <dir>/);
+});
+
+test('the command unpacks a 2.0 theme with its subfolders and records the format', async () => {
+  const { slickFiles } = await import('./_zip.mjs');
+  const SLICK = slickFiles();
+  const { r, out } = run(body(), zip(SLICK));
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(fs.readdirSync(out).sort(), ['slick', 'submission.json']);
+  assert.deepEqual([...fs.readFileSync(path.join(out, 'slick', 'screens', 'scan.json'))], [...SLICK.find((f) => f.name === 'screens/scan.json').data]);
+  for (const f of SLICK) assert.ok(fs.existsSync(path.join(out, 'slick', f.name)), f.name);
+  const sub = JSON.parse(fs.readFileSync(path.join(out, 'submission.json'), 'utf8'));
+  assert.equal(sub.format, 2);
+  assert.equal(sub.folder, 'slick');
+  assert.equal(sub.name, 'SLICK');
+});
+
+test('submission.json carries the palette for a 2.0 theme only', async () => {
+  const { slickFiles } = await import('./_zip.mjs');
+  const two = run(body({ palette: 'COSMIC MUFFIN' }), zip(slickFiles()));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(two.out, 'submission.json'), 'utf8')).palette, 2);
+  const one = run(body({ palette: 'SLICK' }), zip([{ name: 'ember/theme.json', data: THEME }]));
+  assert.equal('palette' in JSON.parse(fs.readFileSync(path.join(one.out, 'submission.json'), 'utf8')), false);
 });

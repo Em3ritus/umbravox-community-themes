@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cardHtml, escapeHtml, DESIGNER, REPO } from '../site/gallery.js';
+import { cardHtml, escapeHtml, zipPaths, doneMessage, DESIGNER, DESIGNER_V2, REPO, V2_PATH_RE as SITE_V2_RE } from '../site/gallery.js';
 import { makeZip } from '../site/zip.js';
-import { readZip } from '../scripts/zipread.mjs';
+import { readZip, V2_PATH_RE } from '../scripts/zipread.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const entry = (o = {}) => ({ folder: 'ember', name: 'EMBER', author: 'Some One', basedOn: '', format: 1, files: ['theme.json', 'emblem.bin'], login: 'someone', issue: 7, added: '2026-11-17', ...o });
@@ -71,4 +71,59 @@ test('the browser-side zip is one the submission reader accepts', () => {
   const r = readZip(makeZip([{ path: 'ember/theme.json', data }, { path: 'ember/emblem.bin', data: new Uint8Array([1, 2]) }]));
   assert.equal(r.ok, true, r.error);
   assert.equal(r.folder, 'ember');
+});
+
+const SLICK = ['scan', 'home', 'detail', 'map', 'log', 'stats', 'set1', 'set2', 'about', 'radar', 'alert', 'boot'];
+const v2 = (o = {}) => ({ folder: 'slick', name: 'SLICK', author: 'Some One', basedOn: '', format: 2, palette: 'dark', screens: SLICK,
+  files: ['theme.json', 'screens/scan.json', 'art/logo.art'], login: 'someone', issue: 9, added: '2026-12-10', ...o });
+
+test('2.0: the card has the mark, the 2.0 editor link, one main picture and the rest in a details', () => {
+  const html = cardHtml(v2());
+  assert.ok(html.includes('2.0 \u00b7 Waveshare'));
+  assert.ok(html.includes('href="https://em3ritus.github.io/umbravox/designer/v2/?theme=slick"'));
+  assert.equal(DESIGNER_V2, 'https://em3ritus.github.io/umbravox/designer/v2/');
+  assert.ok(html.includes('Open in editor')); assert.ok(html.includes('Download zip')); assert.ok(html.includes('data-zip="slick"'));
+  assert.equal(html.includes('cyd.png'), false);
+  const [before, details] = html.split('<details');
+  assert.ok(before.includes('src="previews/slick/scan.png"'));
+  assert.equal((details.match(/<img /g) || []).length, 11);
+  assert.equal((details.match(/loading="lazy"/g) || []).length, 11);
+  assert.equal(details.includes('previews/slick/scan.png'), false);
+  assert.ok(details.includes('src="previews/slick/boot.png"'));
+  assert.match(details, /<summary>Screens/);
+});
+
+test('2.0: without a scan screen the first screen is the main picture', () => {
+  const html = cardHtml(v2({ screens: ['home', 'map'] }));
+  assert.ok(html.split('<details')[0].includes('previews/slick/home.png'));
+  assert.equal(cardHtml(v2({ screens: ['home'] })).includes('<details'), false);
+});
+
+test('2.0: text is escaped and unsafe screen ids or folders give no picture or card', () => {
+  const html = cardHtml(v2({ name: '<b>X</b>', author: 'A"B<script>', screens: ['scan', '"><script>x', '../a'] }));
+  assert.equal(html.includes('<b>X</b>'), false); assert.equal(html.includes('<script>'), false);
+  assert.ok(html.includes('&lt;b&gt;X&lt;/b&gt;'));
+  assert.equal(html.includes('..'), false);
+  assert.equal(cardHtml(v2({ folder: '../x' })), '');
+});
+
+test('1.0 cards do not change when a 2.0 entry is added to the code', () => {
+  const html = cardHtml(entry());
+  assert.equal(html.includes('<details'), false); assert.equal(html.includes('2.0'), false);
+  assert.ok(html.includes('Open in designer'));
+});
+
+test('2.0 download keeps only paths the 2.0 rule allows', () => {
+  const t = v2({ files: ['theme.json', 'screens/scan.json', '../evil', 'screens/BAD.json', 'emblem.bin', 'art/a.art', 'x/y.json'] });
+  assert.deepEqual(zipPaths(t), ['theme.json', 'screens/scan.json', 'art/a.art']);
+  assert.deepEqual(zipPaths(entry({ files: ['theme.json', 'emblem.bin', 'evil.exe'] })), ['theme.json', 'emblem.bin']);
+});
+
+test('the gallery copy of the 2.0 path rule is the submission reader\'s', () => {
+  assert.equal(SITE_V2_RE.source, V2_PATH_RE.source);
+});
+
+test('the download message: 2.0 says to choose the theme on the device, 1.0 is unchanged', () => {
+  assert.equal(doneMessage(v2()), 'Downloaded slick.zip. Unzip it, copy the slick folder into the themes folder on the SD card, then choose it under MENU > THEMES.');
+  assert.equal(doneMessage(entry()), 'Downloaded ember.zip. Unzip it and copy the ember folder into the themes folder on the SD card.');
 });
