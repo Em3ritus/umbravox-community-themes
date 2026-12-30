@@ -26,7 +26,7 @@ test('a well-formed submission', () => {
 
 test('palette is optional and read by its exact option text; anything else is 0', () => {
   assert.equal(parseSubmission(body()).palette, 0);                       // a form without the Palette heading
-  for (const [text, n] of [['UMBRAVOX', 0], ['BAPH0MAU5', 1], ['COSMIC MUFFIN', 2], ['SLICK', 3], ['  SLICK \n', 3]]) {
+  for (const [text, n] of [['UMBRAVOX', 0], ['BAPH0MAU5', 1], ['COSMIC MUFFIN', 2], ['SLICK', 3], ['EMBER', 4], ['ULTRAVIOLET', 9], ['GRIMOIRE', 10], ['  SLICK \n', 3]]) {
     const r = parseSubmission(body({ palette: text }));
     assert.equal(r.ok, true, r.error); assert.equal(r.palette, n, text);
   }

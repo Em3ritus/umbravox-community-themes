@@ -229,7 +229,8 @@ test('a 2.0 artifact with anything unexpected is refused, and nothing is written
     'a 2.0 submission whose theme.json says format 1': { files: sl.map((f) => (f.name === 'theme.json' ? { name: f.name, data: Buffer.from(Buffer.from(f.data).toString().replace('"format": 2', '"format": 1')) } : f)) },
     'meters of the wrong length': { check: { palette: 3, screens: IDS, meters: { ...meters(), 2: ['green'] } } },
     'an unknown meter status': { check: { palette: 3, screens: IDS, meters: meters('purple') } },
-    'a palette that is not 0 to 3': { sub: { folder: 'sleek', name: 'SLEEK', author: '', basedOn: '', format: 2, palette: 4 } },
+    'a palette that is not 0 to 10': { sub: { folder: 'sleek', name: 'SLEEK', author: '', basedOn: '', format: 2, palette: 11 }, check: { palette: 11, screens: IDS, meters: { ...meters(), 11: IDS.map(() => 'green') } } },
+    'no meters for the chosen palette': { sub: { folder: 'sleek', name: 'SLEEK', author: '', basedOn: '', format: 2, palette: 10 }, check: { palette: 10, screens: IDS, meters: meters() } },
     'a format that is neither 1 nor 2': { sub: { folder: 'sleek', name: 'SLEEK', author: '', basedOn: '', format: 3, palette: 0 } },
   };
   for (const [what, o] of Object.entries(cases)) {
@@ -248,6 +249,18 @@ test('clash across formats: a 1.0 theme called sleek blocks a 2.0 SLEEK', () => 
   const root2 = tmp('uvt-root-');
   assert.equal(stageSubmission(artifact2(), root2, ctx).ok, true);
   assert.match(stageSubmission(artifact({ sub: { folder: 'sleek', name: 'SLEEK', author: '', basedOn: '' }, folderOnDisk: 'sleek', files: { 'theme.json': '{"format":1,"name":"SLEEK"}' } }), root2, { ...ctx, issue: 14 }).error, /already has/);
+});
+
+test('a GRIMOIRE theme keeps its palette, and the pull request shows that palette\'s meters', () => {
+  const root = tmp('grim-'), all = { ...meters(), 10: IDS.map(() => 'amber') };
+  const sub = { folder: 'sleek', name: 'SLEEK', author: '', basedOn: '', format: 2, palette: 10 };
+  const r = stageSubmission(artifact2({ sub, check: { palette: 10, screens: IDS, meters: all } }), root, ctx);
+  assert.equal(r.ok, true, r.error); assert.equal(r.palette, 10); assert.deepEqual(r.meters, all);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'themes/sleek/meta.json'), 'utf8')).palette, 10);
+  const b = prBody(r, { issue: 12, login: 'someone', repo: 'o/r', sha: 'a'.repeat(40) });
+  assert.match(b, /Palette: \*\*GRIMOIRE\*\*/);
+  assert.match(b, /\| Screen \| UMBRAVOX \| BAPH0MAU5 \| COSMIC MUFFIN \| SLICK \| GRIMOIRE \|\n\| --- \| --- \| --- \| --- \| --- \| --- \|/);
+  assert.match(b, /\| scan \| green \| green \| green \| green \| amber \|/);
 });
 
 test('the pull request text for a 2.0 theme: Scan large, the other screens in a table, palette name, meter table', () => {

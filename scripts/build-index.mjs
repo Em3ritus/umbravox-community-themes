@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PACK_FILES, FOLDER_RE, V2_PATH_RE, themeJson } from './zipread.mjs';
+import { PACK_FILES, FOLDER_RE, V2_PATH_RE, themeJson, paletteOk } from './zipread.mjs';
 
 export const BUILT_IN = ['UMBRAVOX', 'BAPH0MAU5', 'CVLT OF BAPH0MAU5', 'COSMIC MUFFIN', 'CVLT', 'SLICK', 'GRIMOIRE'];  // the 2.0 example names too: a stranger's theme must not carry them
 const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toUpperCase();
@@ -48,7 +48,7 @@ export function buildIndex(root) {
     if (typeof meta.added !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(meta.added)) throw bad('meta.json "added" is not a YYYY-MM-DD date');
     const v2 = theme.format === 2;
     const extra = v2 ? {
-      palette: Number.isInteger(meta.palette) && meta.palette >= 0 && meta.palette <= 3 ? meta.palette : 0,
+      palette: paletteOk(meta.palette) ? meta.palette : 0,
       screens: Array.isArray(theme.screens) ? theme.screens.filter((i) => typeof i === 'string' && /^[a-z0-9_]{1,15}$/.test(i)) : [],
     } : {};
     themes.push({

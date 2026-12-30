@@ -36,6 +36,13 @@ body:
         - BAPH0MAU5
         - COSMIC MUFFIN
         - SLICK
+        - EMBER
+        - SKULD
+        - GLACIER
+        - OBSIDIAN
+        - CYBER
+        - ULTRAVIOLET
+        - GRIMOIRE
   - type: textarea
     id: zip
     attributes:
