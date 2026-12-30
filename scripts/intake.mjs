@@ -5,20 +5,18 @@
 //   node scripts/intake.mjs --body <file> --url        print the attached zip's address (or the refusal, exit 1)
 //
 // On success writes <dir>/<folder>/<theme files> and <dir>/submission.json, exit 0. A 2.0 theme keeps its subfolders
-// (<folder>/screens/scan.json) and submission.json carries "format": 2 and "palette": 0-3; a v1 submission.json is as it always was.
+// (<folder>/screens/scan.json) and submission.json carries "format": 2 and "palette": 0-10; a v1 submission.json is as it always was.
 // On a refusal prints ONE plain line on stdout (it becomes the comment on the submission), writes nothing, exit 1.
 // Exit 2 is a usage error. Everything read here was written by a stranger: it is data, never run.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readZip, themeName, FOLDER_RE } from './zipread.mjs';
+import { readZip, themeName, FOLDER_RE, PALETTES } from './zipread.mjs';
 
 const ATTACHMENT = /https?:\/\/[^\s)\]>"']*\.zip\b[^\s)\]>"']*/gi;
 const GITHUB_ZIP = /^https:\/\/github\.com\/user-attachments\/files\/\d+\/[A-Za-z0-9._-]+\.zip$/;
 const HEADINGS = ['Theme name', 'Author credit', 'Based on', 'Theme zip', 'Agreement'];
 
-// The palette options of the form's dropdown, in firmware palette order (0-3).
-const PALETTES = ['UMBRAVOX', 'BAPH0MAU5', 'COSMIC MUFFIN', 'SLICK'];
 
 // One short line of text from a form field.
 const line = (s) => String(s).split('\n')[0].replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60).trim();

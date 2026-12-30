@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PACK_FILES, FOLDER_RE, themeName, themeJson, V2_PATH_RE, V2_LIMITS, folderName } from './zipread.mjs';
+import { PACK_FILES, FOLDER_RE, themeName, themeJson, V2_PATH_RE, V2_LIMITS, folderName, PALETTES, paletteOk } from './zipread.mjs';
 import { buildIndex, findClash } from './build-index.mjs';
 
 const SITE = 'https://em3ritus.github.io/umbravox-community-themes/';
@@ -22,7 +22,7 @@ const MAX_PNG = 1 << 20;
 const PNG_SIG = [137, 80, 78, 71, 13, 10, 26, 10];
 const ID_RE = /^[a-z0-9_]{1,15}$/;
 const STATUSES = ['green', 'amber', 'red'];
-const PALETTES = ['UMBRAVOX', 'BAPH0MAU5', 'COSMIC MUFFIN', 'SLICK'];
+const COMPARED = [0, 1, 2, 3];   // the palettes the checker always measures; it adds the chosen one when that is another
 const no = (error) => ({ ok: false, error });
 const UNEXPECTED = 'The checks produced something unexpected, so nothing was accepted. A maintainer will look at it.';
 
@@ -60,6 +60,8 @@ function readPackV2(src) {
   return out.sort((a, b) => (a.n === 'theme.json' ? -1 : b.n === 'theme.json' ? 1 : a.n < b.n ? -1 : 1));
 }
 
+const shownPalettes = (p) => (COMPARED.includes(p) ? COMPARED : [...COMPARED, p]);
+
 // previews/check.json from the read-only job, untrusted -> {screens, meters} or null.
 function readCheck(prev, palette) {
   const raw = plain(path.join(prev, 'check.json'), 8192);
@@ -70,7 +72,7 @@ function readCheck(prev, palette) {
   if (!c.screens.every((i) => typeof i === 'string' && ID_RE.test(i)) || new Set(c.screens).size !== c.screens.length) return null;
   if (!c.meters || typeof c.meters !== 'object' || Array.isArray(c.meters)) return null;
   const meters = {};
-  for (const k of ['0', '1', '2', '3']) {
+  for (const k of shownPalettes(palette).map(String)) {
     const a = c.meters[k];
     if (!Array.isArray(a) || a.length !== c.screens.length || !a.every((v) => STATUSES.includes(v))) return null;
     meters[k] = a.slice();
@@ -95,7 +97,7 @@ export function stageSubmission(inDir, root, { issue, login, date }) {
 
   const v2 = sub.format === 2;
   if (sub.format !== undefined && !v2) return no(UNEXPECTED);
-  if (v2 && !(Number.isInteger(sub.palette) && sub.palette >= 0 && sub.palette <= 3)) return no(UNEXPECTED);
+  if (v2 && !paletteOk(sub.palette)) return no(UNEXPECTED);
 
   const packDir = path.join(inDir, 'pack'), src = path.join(packDir, sub.folder), prev = path.join(inDir, 'previews');
   for (const d of [packDir, src, prev]) { const s = fs.lstatSync(d, { throwIfNoEntry: false }); if (!s || !s.isDirectory()) return no(UNEXPECTED); }
@@ -190,10 +192,10 @@ export function prBody(result, { issue, login, repo, sha }) {
 }
 
 // The pull request text for a 2.0 theme: the Scan picture large, the other screens as a table of small pictures,
-// the palette name and the meter of every screen under all four palettes (information; the gate used the chosen one).
+// the palette name and the meter of every screen under the first four palettes and the chosen one (information; the gate used the chosen one).
 function prBodyV2(result, { issue, login, repo, sha, raw, tree, files }) {
   const ids = (Array.isArray(result.screens) ? result.screens : []).filter((i) => typeof i === 'string' && ID_RE.test(i));
-  const pal = Number.isInteger(result.palette) && result.palette >= 0 && result.palette <= 3 ? result.palette : 0;
+  const pal = paletteOk(result.palette) ? result.palette : 0, cols = shownPalettes(pal);
   const others = ids.filter((i) => i !== 'scan');
   const rows = [];
   for (let i = 0; i < others.length; i += 4) {
@@ -209,8 +211,8 @@ function prBodyV2(result, { issue, login, repo, sha, raw, tree, files }) {
     'Palette: **' + PALETTES[pal] + '**', '',
     ids.includes('scan') ? '![Scan](' + raw + 'scan.png)' : 'This theme has no Scan picture.', '',
     ...(rows.length ? ['| | | | |', '| --- | --- | --- | --- |', ...rows.map((r) => '| ' + r.map(cell).join(' | ') + ' |'), ''] : []),
-    '| Screen | ' + PALETTES.join(' | ') + ' |', '| --- | --- | --- | --- | --- |',
-    ...ids.map((i, n) => '| ' + quiet(i) + ' | ' + [0, 1, 2, 3].map((k) => status(String(k), n)).join(' | ') + ' |'), '',
+    '| Screen | ' + cols.map((k) => PALETTES[k]).join(' | ') + ' |', '| --- |' + ' --- |'.repeat(cols.length),
+    ...ids.map((i, n) => '| ' + quiet(i) + ' | ' + cols.map((k) => status(String(k), n)).join(' | ') + ' |'), '',
     'The speed gate used the chosen palette (' + PALETTES[pal] + '); the other columns are for information.', '',
     'Files: ' + (sum || 'none listed') + '. [The theme folder at this commit](' + tree + '). Open it in the [2.0 editor](' + DESIGNER + 'v2/) to see and try it before approving.', '',
     'The pictures were drawn by the device\'s own drawing code and are the ones stored in commit `' + sha.slice(0, 12) + '`. Nothing checks where the art, fonts or clips came from.', '',

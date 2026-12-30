@@ -25,6 +25,11 @@ export function folderName(name) {
   return f || 'pack';
 }
 
+// The device's built-in palettes in firmware order (ui/palette.h ThemeId): the options of the form's dropdown, and the numbers in
+// submission.json, meta.json and index.json. The same list is in the firmware's tools/v2-preview.mjs and web/designer/js/share.js.
+export const PALETTES = ['UMBRAVOX', 'BAPH0MAU5', 'COSMIC MUFFIN', 'SLICK', 'EMBER', 'SKULD', 'GLACIER', 'OBSIDIAN', 'CYBER', 'ULTRAVIOLET', 'GRIMOIRE'];
+export const paletteOk = (n) => Number.isInteger(n) && n >= 0 && n < PALETTES.length;
+
 // Names Windows treats as devices (the firmware's dosReserved in device/sdcmd.h): a folder or file with one cannot be opened on a PC.
 export const DOS_RESERVED_RE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
 const DEVICE_NAME = (what) => what + ' is a name Windows reserves for a device, so a PC could not open it. Pick another name.';

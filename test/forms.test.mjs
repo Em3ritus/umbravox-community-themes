@@ -49,12 +49,12 @@ test('a body GitHub would write from this form is accepted by the reader', () =>
   assert.equal(r.ok, true, r.error);
 });
 
-test('the palette dropdown offers the four palettes in order, is optional, and is what the Share link fills in', () => {
+test('the palette dropdown offers the eleven built-in palettes in order, is optional, and is what the Share link fills in', () => {
   const at = form.indexOf('id: palette');
   const block = form.slice(at, form.indexOf('  - type:', at));
-  assert.deepEqual([...block.matchAll(/^ {8}- (.+)$/gm)].map((m) => m[1].trim()), ['UMBRAVOX', 'BAPH0MAU5', 'COSMIC MUFFIN', 'SLICK']);
+  assert.deepEqual([...block.matchAll(/^ {8}- (.+)$/gm)].map((m) => m[1].trim()), ['UMBRAVOX', 'BAPH0MAU5', 'COSMIC MUFFIN', 'SLICK', 'EMBER', 'SKULD', 'GLACIER', 'OBSIDIAN', 'CYBER', 'ULTRAVIOLET', 'GRIMOIRE']);
   assert.equal(/required: true/.test(block), false);
-  assert.equal(parseSubmission(fields.map((f) => '### ' + f.label + '\n\n' + (f.label === 'Palette' ? 'SLICK' : f.label === 'Theme zip' ? 'https://github.com/user-attachments/files/1/e.zip' : f.label === 'Agreement' ? '- [x] a\n- [x] b' : 'X') + '\n').join('\n')).palette, 3);
+  assert.equal(parseSubmission(fields.map((f) => '### ' + f.label + '\n\n' + (f.label === 'Palette' ? 'GRIMOIRE' : f.label === 'Theme zip' ? 'https://github.com/user-attachments/files/1/e.zip' : f.label === 'Agreement' ? '- [x] a\n- [x] b' : 'X') + '\n').join('\n')).palette, 10);
 });
 
 test('the report form, the rules and the readme exist; blank issues are off', () => {

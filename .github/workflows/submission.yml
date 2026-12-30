@@ -65,8 +65,8 @@ jobs:
             printf '%s\n' "$msg" > _work/art/result.txt; echo "REFUSED=1" >> "$GITHUB_ENV"
           fi
 
-      # scripts/intake.mjs writes "format": 2 and "palette" (0-3) only for a 2.0 theme: none means a 1.0 theme on
-      # palette 0. Only the digits 1|2 and 0-3 reach $GITHUB_ENV; anything else stops here.
+      # scripts/intake.mjs writes "format": 2 and "palette" (0-10) only for a 2.0 theme: none means a 1.0 theme on
+      # palette 0. Only 1|2 and 0-10 reach $GITHUB_ENV; anything else stops here.
       - name: Read the theme format and palette
         if: env.REFUSED == ''
         run: |
@@ -74,10 +74,10 @@ jobs:
             try {
               const s = JSON.parse(require('fs').readFileSync('_work/out/submission.json', 'utf8'));
               const f = s.format === undefined ? 1 : s.format, p = s.palette === undefined ? 0 : s.palette;
-              if ((f === 1 || f === 2) && [0, 1, 2, 3].includes(p)) process.stdout.write(f + ' ' + p);
+              if ((f === 1 || f === 2) && Number.isInteger(p) && p >= 0 && p <= 10) process.stdout.write(f + ' ' + p);
             } catch (e) {}") || fp=''
           case "$fp" in
-            [12]\ [0-3]) echo "FORMAT=${fp% *}" >> "$GITHUB_ENV"; echo "PALETTE=${fp#* }" >> "$GITHUB_ENV" ;;
+            [12]\ [0-9]|[12]\ 10) echo "FORMAT=${fp% *}" >> "$GITHUB_ENV"; echo "PALETTE=${fp#* }" >> "$GITHUB_ENV" ;;
             *) echo "The checks could not finish. A maintainer will look at it; nothing is wrong with your submission that we know of." > _work/art/result.txt
                echo "REFUSED=1" >> "$GITHUB_ENV" ;;
           esac

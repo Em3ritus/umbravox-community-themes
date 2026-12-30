@@ -160,8 +160,9 @@ test('the format and palette come from submission.json, validated, and anything 
   };
   assert.deepEqual(runWith('{"folder":"ember","name":"EMBER"}').vars, { FORMAT: '1', PALETTE: '0' });
   assert.deepEqual(runWith('{"folder":"slick","name":"SLICK","format":2,"palette":3}').vars, { FORMAT: '2', PALETTE: '3' });
+  assert.deepEqual(runWith('{"folder":"g","name":"G","format":2,"palette":10}').vars, { FORMAT: '2', PALETTE: '10' });
   assert.deepEqual(runWith('{"folder":"slick","name":"SLICK","format":2}').vars, { FORMAT: '2', PALETTE: '0' });
-  for (const bad of ['{"format":3}', '{"format":"2"}', '{"format":2,"palette":4}', '{"format":2,"palette":-1}', '{"format":2,"palette":1.5}',
+  for (const bad of ['{"format":3}', '{"format":"2"}', '{"format":2,"palette":11}', '{"format":2,"palette":-1}', '{"format":2,"palette":1.5}',
     '{"format":2,"palette":"1\\nREFUSED="}', '{"format":"2\\nX=1"}', 'not json', null]) {
     const r = runWith(bad);
     assert.deepEqual(r.lines, ['REFUSED=1'], String(bad));

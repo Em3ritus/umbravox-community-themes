@@ -76,6 +76,13 @@ test('the command writes index.json, and reports a clash with one line', () => {
   assert.equal(cli().status, 2);
 });
 
+test('a 2.0 theme keeps any built-in palette, and one that does not exist becomes 0', () => {
+  const root = repo({ ember: { name: 'EMBER' } }), d = path.join(root, 'themes', 'grim');
+  fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'theme.json'), JSON.stringify({ format: 2, name: 'GRIM', screens: ['scan'] }));
+  const at = (palette) => { fs.writeFileSync(path.join(d, 'meta.json'), JSON.stringify({ login: 'x', issue: 4, added: '2026-12-02', author: 'A', basedOn: '', palette })); return buildIndex(root).themes.find((e) => e.folder === 'grim').palette; };
+  assert.deepEqual([4, 10, 11, -1, 1.5, '10'].map(at), [4, 10, 0, 0, 0, 0]);
+});
+
 test('a 2.0 theme is listed with its palette, screens and files with their subfolders', () => {
   const root = repo({ ember: { name: 'EMBER' } });
   const d = path.join(root, 'themes', 'slick');
