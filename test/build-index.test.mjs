@@ -47,6 +47,11 @@ test('a broken theme folder stops the build and names the folder', () => {
   assert.throws(() => buildIndex(repo({ 'bad name': { name: 'X' } })), /bad name/);
 });
 
+test('findClash: GRIMOIRE, the bundled flagship theme, is a taken name in any case', () => {
+  for (const name of ['GRIMOIRE', 'Grimoire', ' grimoire ']) assert.match(findClash({ themes: [] }, { folder: 'mine', name }) || '', /belongs to a built-in theme/, name);
+  assert.equal(findClash({ themes: [] }, { folder: 'grimoire-red', name: 'GRIMOIRE RED' }), null, 'a remix under its own name is fine');
+});
+
 test('findClash: folder and name are compared without case, and built-in names are taken', () => {
   const index = { version: 1, themes: [{ folder: 'ember', name: 'Midnight Ember' }] };
   assert.match(findClash(index, { folder: 'EMBER', name: 'NEW' }), /folder/);
