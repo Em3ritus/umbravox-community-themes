@@ -52,6 +52,11 @@ test('findClash: GRIMOIRE, the bundled flagship theme, is a taken name in any ca
   assert.equal(findClash({ themes: [] }, { folder: 'grimoire-red', name: 'GRIMOIRE RED' }), null, 'a remix under its own name is fine');
 });
 
+test('findClash: EM3RITUS, the owner\'s theme that ships with v2.2.0, is a taken name in any case', () => {
+  for (const name of ['EM3RITUS', 'Em3ritus', ' em3ritus ']) assert.match(findClash({ themes: [] }, { folder: 'mine', name }) || '', /belongs to a built-in theme/, name);
+  assert.equal(findClash({ themes: [] }, { folder: 'em3ritus-red', name: 'EM3RITUS RED' }), null, 'a remix under its own name is fine');
+});
+
 test('findClash: folder and name are compared without case, and built-in names are taken', () => {
   const index = { version: 1, themes: [{ folder: 'ember', name: 'Midnight Ember' }] };
   assert.match(findClash(index, { folder: 'EMBER', name: 'NEW' }), /folder/);
